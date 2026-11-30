@@ -729,42 +729,81 @@ function RbChhatFotEdit(p) {
   );
 }
 function rbMoney2(n) { return (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 }); }
-function BillsTab(p) { var t = p.t, sales = p.sales, gatePasses = p.gatePasses, onOpen = p.onOpen, onMakeGatePass = p.onMakeGatePass, onViewGatePass = p.onViewGatePass, canSeeSummary = p.canSeeSummary; var role = p.role, onVerifyBill = p.onVerifyBill; var a = React.useState("all"), filter = a[0], setFilter = a[1]; var lg = React.useState(null), ledgerFor = lg[0], setLedgerFor = lg[1]; var b = React.useState(""), query = b[0], setQuery = b[1]; var gatePassEntryBySale = {}, gpListBySale = {}; gatePasses.forEach(function (g) { if (g.saleId) (gpListBySale[g.saleId] = gpListBySale[g.saleId] || []).push(g); }); Object.keys(gpListBySale).forEach(function (k) { gpListBySale[k].sort(function (a, b) { return (Number(a.trip) || 1) - (Number(b.trip) || 1); }); gatePassEntryBySale[k] = rbGpCombined(gpListBySale[k]); }); function needsGatePass(s) { return !s.isOpening && s.type !== "cash" && (!gatePassEntryBySale[s.id] || rbChhatGpPending(s, gpListBySale[s.id])); } var filtered = sales.filter(function (s) { if (filter === "missing" && !needsGatePass(s)) return false; if (query && String(s.customerName).toLowerCase().indexOf(query.toLowerCase()) < 0) return false; return true; }); var rbSn = function (x) { var n = parseInt(String(x.serial == null ? "" : x.serial).replace(/[^0-9]/g, ""), 10); return isNaN(n) ? -1 : n; }; var realF = filtered.filter(function (x) { return !x.isOpening; }).sort(function (m, n) { return (rbSn(n) - rbSn(m)) || String(n.date || "").localeCompare(String(m.date || "")); }); var openF = filtered.filter(function (x) { return x.isOpening; }); var showGaps = filter === "all" && !query; var listed = []; var gapLeft = 500; realF.forEach(function (x, i) { listed.push(x); var nx = realF[i + 1]; if (!showGaps || !nx) return; var a1 = rbSn(x), b1 = rbSn(nx); if (a1 < 0 || b1 < 0) return; for (var g = a1 - 1; g > b1 && gapLeft > 0; g--) { listed.push({ id: "__gap" + g, __gap: true, serial: g }); gapLeft--; } }); filtered = listed.concat(openF); return ( <div style={{ padding: "14px 14px 4px" }}> {canSeeSummary ? <BillsSummaryCard t={t} sales={sales} onOpenCustomer={setLedgerFor} /> : null} <div style={{ position: "relative", marginBottom: 10 }}> <span style={{ position: "absolute", left: 12, top: 11, color: TC.concrete }}><Ico name="search" size={15} /></span> <input value={query} onChange={function (e) { setQuery(e.target.value); }} placeholder={t("searchCustomer")} style={Object.assign({}, rbInput(), { background: TC.appBg2, color: TC.cream, border: "1.5px solid #3A362C", paddingInlineStart: 34 })} /> </div> <div style={{ display: "flex", gap: 8, marginBottom: 12 }}> {[["all", t("allSales")], ["missing", t("makeGatePass")]].map(function (o) { var id = o[0], label = o[1], on = filter === id; return ( <button key={id} onClick={function () { setFilter(id); }} style={{ padding: "6px 14px", borderRadius: 20, border: "1.5px solid " + (on ? TC.amber : "#3A362C"), background: on ? TC.amber : "transparent", color: on ? TC.ink : "#A39C8A", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{label}</button> ); })} </div> {filtered.length === 0 ? ( <EmptyState icon={<Ico name="history" size={28} color={TC.concrete} />} text={sales.length === 0 ? t("noBills") : t("searchNoResults")} /> ) : ( <div style={{ display: "flex", flexDirection: "column", gap: 8 }}> {filtered.map(function (s) { if (s.__gap) return ( <div key={s.id} onClick={p.onFillGap ? function () { p.onFillGap(s.serial); } : undefined} style={{ border: "1.5px dashed #5A5446", borderRadius: 8, padding: "8px 10px 8px 14px", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, cursor: p.onFillGap ? "pointer" : "default" }}> <span style={{ fontSize: 13, fontWeight: 800, color: "#A39C8A" }}>#{s.serial} <span style={{ fontSize: 11, fontWeight: 600 }}>khali</span></span> {p.onFillGap ? <button onClick={function (ev) { ev.stopPropagation(); p.onFillGap(s.serial); }} style={{ padding: "7px 12px", borderRadius: 7, border: "none", background: TC.amber, color: TC.ink, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Bill add karein</button> : null} </div> ); var missing = needsGatePass(s); var passEntry = gatePassEntryBySale[s.id]; var gpList = gpListBySale[s.id] || []; var gpPend = passEntry ? rbGpPending(s, gpList) : []; var zeroBill = !s.isOpening && !(Number(s.totalBill) > 0); var gpDiff = (role === "admin" && !s.isOpening) ? gpExtraOverBill(s, passEntry) : []; var fc = (role === "admin") ? rbFotCheck(s, gpList, p.returnLog, p.siteWaste) : null; var billVerified = !!s.verified; var gpOk = billVerified || !!(passEntry && passEntry.verified); var gpExtra = (gpDiff.length > 0 && !gpOk) ? gpDiff : []; return ( <div key={s.id} style={{ background: TC.paper, borderRadius: 8, padding: "12px 14px" }}> <div onClick={function () { if (!s.isOpening) onOpen(s); }} style={{ display: "flex", justifyContent: "space-between", cursor: s.isOpening ? "default" : "pointer" }}> <div> <div style={{ display: "flex", alignItems: "center", gap: 6 }}> <span style={{ fontSize: 16.5, fontWeight: 800, color: TC.ink }}>{s.customerName}<RbSupFix coll="sales" item={s} label={"Bill #" + (s.serial || "") + " - " + (s.customerName || "")} onEditClick={s.isOpening ? null : function () { window.rbSuperApi.editBill(s); }} /></span> {missing ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.amber, color: TC.ink }}>{t("makeGatePass")}</span> ) : null} {gpExtra.length > 0 ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.stamp, color: TC.cream }}>{t("gpMoreThanBill")}</span> ) : null} {billVerified ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.success, color: TC.cream }}>{t("gpVerifiedTag")}</span> ) : null} {zeroBill ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.stamp, color: TC.cream }}>{t("zeroBillTag")}</span> ) : null} {s.isOpening ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.slab, color: TC.cream }}>{t("openingTag")}</span> ) : null} </div> <div style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}> {s.isOpening ? (t("openingTag") + " · " + rbDate(s.date)) : ("#" + s.serial + " · " + rbDate(s.date) + " · " + (s.type === "cash" ? t("cashSale") : t("customizedSale")))} </div> {gpExtra.length > 0 ? ( <div style={{ marginTop: 4 }}> {gpExtra.map(function (x) { return ( <div key={x.category + x.variant} style={{ fontSize: 10, color: TC.stamp, fontWeight: 600 }}>{variantLabel(t, x.category, x.variant)} — {t("gpVsBill")} {x.bill} / {t("gpVsGate")} {x.gp}</div> ); })} </div> ) : null} </div> <div style={{ textAlign: "end" }}> <div className="rb-mono" style={{ fontSize: 13, fontWeight: 700, color: TC.ink }}>Rs {rbMoney(s.totalBill || 0)}</div> <div style={{ fontSize: 10, color: (s.dues || 0) > 0 ? TC.stamp : TC.success, marginTop: 2 }}>{(s.dues || 0) > 0 ? t("due") : t("paid")}</div> </div> </div> {(!s.isOpening && passEntry && p.siteWaste) ? (function () { var sw = p.siteWaste.filter(function (w) { return w.saleId === s.id; }); if (!sw.length) return null; var m = {}; sw.forEach(function (w) { var k = variantLabel(t, w.category, w.variant); m[k] = (m[k] || 0) + (Number(w.qty) || 0); }); return ( <div style={{ marginTop: 6, fontSize: 10.5, color: TC.stamp, fontWeight: 600 }}>{t("siteWasteDone")}: {Object.keys(m).map(function (k) { return k + " " + m[k]; }).join(" · ")}</div> ); })() : null} {(!s.isOpening && passEntry && p.onSiteWaste) ? ( <button onClick={function () { p.onSiteWaste(s, passEntry); }} style={{ marginTop: 9, width: "100%", padding: "8px", borderRadius: 6, border: "none", background: TC.stamp, color: TC.cream, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="trash" size={13} /> {t("siteWaste")}</button> ) : null} {(!s.isOpening && gpList.length > 1) ? ( <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 9 }}> {gpList.map(function (g) { return ( <button key={g.id} onClick={function () { onViewGatePass(s, g); }} style={{ flex: "1 1 45%", padding: "7px 6px", borderRadius: 6, border: "1.5px solid " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Ico name="truck" size={12} /> #{rbGpNo(g, s.serial)} · {rbDate(g.date)}</button> ); })} </div> ) : null} {s.isOpening ? null : passEntry ? ( <div style={{ display: "flex", gap: 8 }}> {gpList.length <= 1 ? <button onClick={function () { onViewGatePass(s, gpList[0] || passEntry); }} style={{ marginTop: 9, flex: 1, padding: "8px", borderRadius: 6, border: "1.5px solid " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="truck" size={13} /> {t("viewGatePass")}</button> : null} {p.onGpReturn ? ( <button onClick={function () { p.onGpReturn(s, passEntry); }} style={{ marginTop: 9, flex: 1, padding: "8px", borderRadius: 6, border: "1.5px solid " + TC.stamp, background: "transparent", color: TC.stamp, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="arrowleft" size={13} /> {t("gpReturn")}</button> ) : null} </div> ) : ( <button onClick={function () { onMakeGatePass(s); }} style={{ marginTop: 9, width: "100%", padding: "8px", borderRadius: 6, border: "1.5px solid " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="truck" size={13} /> {t("makeGatePass")}</button> )} {(!s.isOpening && passEntry && rbChhatGpPending(s, gpList)) ? ( <button onClick={function () { onMakeGatePass(s); }} style={{ marginTop: 9, width: "100%", padding: "8px", borderRadius: 6, border: "none", background: TC.amber, color: TC.ink, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="truck" size={13} /> {t("makeGatePass")} (Room / Chhat baqaya)</button> ) : null} {(!s.isOpening && passEntry && gpPend.length > 0) ? ( <div style={{ marginTop: 7, fontSize: 10.5, color: TC.amber, fontWeight: 700 }}>{t("gpPendingLbl")}: {gpPend.map(function (x) { return variantLabel(t, x.category, x.variant) + " " + x.qty; }).join(" · ")}</div> ) : null} {(!s.isOpening && passEntry && p.onMoreGatePass) ? ( <button onClick={function () { p.onMoreGatePass(s, gpList); }} style={{ marginTop: 8, width: "100%", padding: "8px", borderRadius: 6, border: "1.5px dashed " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="plus" size={13} /> {t("gpMore")}</button> ) : null} {fc ? ( <div style={{ marginTop: 8, padding: "7px 9px", borderRadius: 6, background: fc.ok ? "rgba(74,124,89,0.12)" : "rgba(192,57,43,0.12)", border: "1px solid " + (fc.ok ? TC.success : TC.stamp), fontSize: 11, color: TC.ink }}> <div style={{ display: "flex", justifyContent: "space-between" }}><span>Bill fotwari</span><b className="rb-mono">{fc.bill} sq ft</b></div> <div style={{ display: "flex", justifyContent: "space-between" }}><span>Labour (chhat ki slab) fotwari</span><b className="rb-mono">{fc.labour} sq ft</b></div> <div style={{ display: "flex", justifyContent: "space-between", color: fc.ok ? TC.success : TC.stamp, fontWeight: 700 }}><span>{fc.ok ? "Farq (slab kam - theek)" : "Labour fot bill se ziada!"}</span><b className="rb-mono">{Math.abs(fc.diff)} sq ft</b></div> </div> ) : null} {(role === "admin" && !billVerified && onVerifyBill && !s.isOpening) ? ( (fc && !fc.ok) ? ( <button disabled style={{ marginTop: 8, width: "100%", padding: "9px", borderRadius: 6, border: "none", background: "#7A3A30", color: TC.cream, fontSize: 11.5, fontWeight: 700, cursor: "not-allowed" }}>Verify nahi ho sakta — labour fot bill se ziada</button> ) : ( <button onClick={function () { onVerifyBill(s); }} style={{ marginTop: 8, width: "100%", padding: "9px", borderRadius: 6, border: "none", background: TC.success, color: TC.cream, fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}>{t("verifyGp")}</button> ) ) : null} </div> ); })} </div> )} {ledgerFor ? ( <CustomerLedgerModal t={t} name={ledgerFor} sales={sales.filter(function (x) { return String(x.customerName || "").trim().toLowerCase() === String(ledgerFor).trim().toLowerCase(); })} onOpen={function (x) { setLedgerFor(null); onOpen(x); }} onClose={function () { setLedgerFor(null); }} /> ) : null} </div> ); } function StockSummaryCard(p) {
+function BillsTab(p) { var t = p.t, sales = p.sales, gatePasses = p.gatePasses, onOpen = p.onOpen, onMakeGatePass = p.onMakeGatePass, onViewGatePass = p.onViewGatePass, canSeeSummary = p.canSeeSummary; var role = p.role, onVerifyBill = p.onVerifyBill; var a = React.useState("all"), filter = a[0], setFilter = a[1]; var lg = React.useState(null), ledgerFor = lg[0], setLedgerFor = lg[1]; var b = React.useState(""), query = b[0], setQuery = b[1]; var gatePassEntryBySale = {}, gpListBySale = {}; gatePasses.forEach(function (g) { if (g.saleId) (gpListBySale[g.saleId] = gpListBySale[g.saleId] || []).push(g); }); Object.keys(gpListBySale).forEach(function (k) { gpListBySale[k].sort(function (a, b) { return (Number(a.trip) || 1) - (Number(b.trip) || 1); }); gatePassEntryBySale[k] = rbGpCombined(gpListBySale[k]); }); function needsGatePass(s) { return !s.isOpening && s.type !== "cash" && (!gatePassEntryBySale[s.id] || rbChhatGpPending(s, gpListBySale[s.id])); } var filtered = sales.filter(function (s) { if (filter === "missing" && !needsGatePass(s)) return false; if (query && String(s.customerName).toLowerCase().indexOf(query.toLowerCase()) < 0) return false; return true; }); var rbSn = function (x) { var n = parseInt(String(x.serial == null ? "" : x.serial).replace(/[^0-9]/g, ""), 10); return isNaN(n) ? -1 : n; }; var realF = filtered.filter(function (x) { return !x.isOpening; }).sort(function (m, n) { return (rbSn(n) - rbSn(m)) || String(n.date || "").localeCompare(String(m.date || "")); }); var openF = filtered.filter(function (x) { return x.isOpening; }); var showGaps = filter === "all" && !query; var listed = []; var gapLeft = 500; realF.forEach(function (x, i) { listed.push(x); var nx = realF[i + 1]; if (!showGaps || !nx) return; var a1 = rbSn(x), b1 = rbSn(nx); if (a1 < 0 || b1 < 0) return; for (var g = a1 - 1; g > b1 && gapLeft > 0; g--) { listed.push({ id: "__gap" + g, __gap: true, serial: g }); gapLeft--; } }); filtered = listed.concat(openF); return ( <div style={{ padding: "14px 14px 4px" }}> {canSeeSummary ? <BillsSummaryCard t={t} sales={sales} onOpenCustomer={setLedgerFor} /> : null} <div style={{ position: "relative", marginBottom: 10 }}> <span style={{ position: "absolute", left: 12, top: 11, color: TC.concrete }}><Ico name="search" size={15} /></span> <input value={query} onChange={function (e) { setQuery(e.target.value); }} placeholder={t("searchCustomer")} style={Object.assign({}, rbInput(), { background: TC.appBg2, color: TC.cream, border: "1.5px solid #3A362C", paddingInlineStart: 34 })} /> </div> <div style={{ display: "flex", gap: 8, marginBottom: 12 }}> {[["all", t("allSales")], ["missing", t("makeGatePass")]].map(function (o) { var id = o[0], label = o[1], on = filter === id; return ( <button key={id} onClick={function () { setFilter(id); }} style={{ padding: "6px 14px", borderRadius: 20, border: "1.5px solid " + (on ? TC.amber : "#3A362C"), background: on ? TC.amber : "transparent", color: on ? TC.ink : "#A39C8A", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{label}</button> ); })} </div> {filtered.length === 0 ? ( <EmptyState icon={<Ico name="history" size={28} color={TC.concrete} />} text={sales.length === 0 ? t("noBills") : t("searchNoResults")} /> ) : ( <div style={{ display: "flex", flexDirection: "column", gap: 8 }}> {filtered.map(function (s) { if (s.__gap) return ( <div key={s.id} onClick={p.onFillGap ? function () { p.onFillGap(s.serial); } : undefined} style={{ border: "1.5px dashed #5A5446", borderRadius: 8, padding: "8px 10px 8px 14px", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, cursor: p.onFillGap ? "pointer" : "default" }}> <span style={{ fontSize: 13, fontWeight: 800, color: "#A39C8A" }}>#{s.serial} <span style={{ fontSize: 11, fontWeight: 600 }}>khali</span></span> {p.onFillGap ? <button onClick={function (ev) { ev.stopPropagation(); p.onFillGap(s.serial); }} style={{ padding: "7px 12px", borderRadius: 7, border: "none", background: TC.amber, color: TC.ink, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Bill add karein</button> : null} </div> ); var missing = needsGatePass(s); var passEntry = gatePassEntryBySale[s.id]; var gpList = gpListBySale[s.id] || []; var gpPend = passEntry ? rbGpPending(s, gpList) : []; var zeroBill = !s.isOpening && !(Number(s.totalBill) > 0); var gpDiff = (role === "admin" && !s.isOpening) ? gpExtraOverBill(s, passEntry) : []; var fc = (role === "admin") ? rbFotCheck(s, gpList, p.returnLog, p.siteWaste) : null; var billVerified = !!s.verified; var gpOk = billVerified || !!(passEntry && passEntry.verified); var gpExtra = (gpDiff.length > 0 && !gpOk) ? gpDiff : []; return ( <div key={s.id} style={{ background: TC.paper, borderRadius: 8, padding: "12px 14px" }}> <div onClick={function () { if (!s.isOpening) onOpen(s); }} style={{ display: "flex", justifyContent: "space-between", cursor: s.isOpening ? "default" : "pointer" }}> <div> <div style={{ display: "flex", alignItems: "center", gap: 6 }}> <span style={{ fontSize: 16.5, fontWeight: 800, color: TC.ink }}>{s.customerName}<RbSupFix coll="sales" item={s} label={"Bill #" + (s.serial || "") + " - " + (s.customerName || "")} onEditClick={s.isOpening ? null : function () { window.rbSuperApi.editBill(s); }} /></span> {missing ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.amber, color: TC.ink }}>{t("makeGatePass")}</span> ) : null} {gpExtra.length > 0 ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.stamp, color: TC.cream }}>{t("gpMoreThanBill")}</span> ) : null} {billVerified ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.success, color: TC.cream }}>{t("gpVerifiedTag")}</span> ) : null} {zeroBill ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.stamp, color: TC.cream }}>{t("zeroBillTag")}</span> ) : null} {s.isOpening ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.slab, color: TC.cream }}>{t("openingTag")}</span> ) : null} </div> <div style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}> {s.isOpening ? (t("openingTag") + " · " + rbDate(s.date)) : ("#" + s.serial + " · " + rbDate(s.date) + " · " + (s.type === "cash" ? t("cashSale") : t("customizedSale")))} </div> {gpExtra.length > 0 ? ( <div style={{ marginTop: 4 }}> {gpExtra.map(function (x) { return ( <div key={x.category + x.variant} style={{ fontSize: 10, color: TC.stamp, fontWeight: 600 }}>{variantLabel(t, x.category, x.variant)} — {t("gpVsBill")} {x.bill} / {t("gpVsGate")} {x.gp}</div> ); })} </div> ) : null} </div> <div style={{ textAlign: "end" }}> <div className="rb-mono" style={{ fontSize: 13, fontWeight: 700, color: TC.ink }}>Rs {rbMoney(s.totalBill || 0)}</div> <div style={{ fontSize: 10, color: (s.dues || 0) > 0 ? TC.stamp : TC.success, marginTop: 2 }}>{(s.dues || 0) > 0 ? t("due") : t("paid")}</div> </div> </div> {(!s.isOpening && passEntry && p.siteWaste) ? (function () { var sw = p.siteWaste.filter(function (w) { return w.saleId === s.id; }); if (!sw.length) return null; var m = {}; sw.forEach(function (w) { var k = variantLabel(t, w.category, w.variant); m[k] = (m[k] || 0) + (Number(w.qty) || 0); }); return ( <div style={{ marginTop: 6, fontSize: 10.5, color: TC.stamp, fontWeight: 600 }}>{t("siteWasteDone")}: {Object.keys(m).map(function (k) { return k + " " + m[k]; }).join(" · ")}</div> ); })() : null} {(!s.isOpening && passEntry && p.onSiteWaste) ? ( <button onClick={function () { p.onSiteWaste(s, passEntry); }} style={{ marginTop: 9, width: "100%", padding: "8px", borderRadius: 6, border: "none", background: TC.stamp, color: TC.cream, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="trash" size={13} /> {t("siteWaste")}</button> ) : null} {(!s.isOpening && gpList.length > 1) ? ( <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 9 }}> {gpList.map(function (g) { return ( <button key={g.id} onClick={function () { onViewGatePass(s, g); }} style={{ flex: "1 1 45%", padding: "7px 6px", borderRadius: 6, border: "1.5px solid " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Ico name="truck" size={12} /> #{rbGpNo(g, s.serial)} · {rbDate(g.date)}</button> ); })} </div> ) : null} {s.isOpening ? null : passEntry ? ( <div style={{ display: "flex", gap: 8 }}> {gpList.length <= 1 ? <button onClick={function () { onViewGatePass(s, gpList[0] || passEntry); }} style={{ marginTop: 9, flex: 1, padding: "8px", borderRadius: 6, border: "1.5px solid " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="truck" size={13} /> {t("viewGatePass")}</button> : null} {p.onGpReturn ? ( <button onClick={function () { p.onGpReturn(s, passEntry); }} style={{ marginTop: 9, flex: 1, padding: "8px", borderRadius: 6, border: "1.5px solid " + TC.stamp, background: "transparent", color: TC.stamp, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="arrowleft" size={13} /> {t("gpReturn")}</button> ) : null} </div> ) : ( <button onClick={function () { onMakeGatePass(s); }} style={{ marginTop: 9, width: "100%", padding: "8px", borderRadius: 6, border: "1.5px solid " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="truck" size={13} /> {t("makeGatePass")}</button> )} {(!s.isOpening && passEntry && rbChhatGpPending(s, gpList)) ? ( <button onClick={function () { onMakeGatePass(s); }} style={{ marginTop: 9, width: "100%", padding: "8px", borderRadius: 6, border: "none", background: TC.amber, color: TC.ink, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="truck" size={13} /> {t("makeGatePass")} (Room / Chhat baqaya)</button> ) : null} {(!s.isOpening && passEntry && gpPend.length > 0) ? ( <div style={{ marginTop: 7, fontSize: 10.5, color: TC.amber, fontWeight: 700 }}>{t("gpPendingLbl")}: {gpPend.map(function (x) { return variantLabel(t, x.category, x.variant) + " " + x.qty; }).join(" · ")}</div> ) : null} {(!s.isOpening && passEntry && p.onMoreGatePass) ? ( <button onClick={function () { p.onMoreGatePass(s, gpList); }} style={{ marginTop: 8, width: "100%", padding: "8px", borderRadius: 6, border: "1.5px dashed " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="plus" size={13} /> {t("gpMore")}</button> ) : null} {fc ? ( <div style={{ marginTop: 8, padding: "7px 9px", borderRadius: 6, background: fc.ok ? "rgba(74,124,89,0.12)" : "rgba(192,57,43,0.12)", border: "1px solid " + (fc.ok ? TC.success : TC.stamp), fontSize: 11, color: TC.ink }}> <div style={{ display: "flex", justifyContent: "space-between" }}><span>Bill fotwari</span><b className="rb-mono">{fc.bill} sq ft</b></div> <div style={{ display: "flex", justifyContent: "space-between" }}><span>Labour (chhat ki slab) fotwari</span><b className="rb-mono">{fc.labour} sq ft</b></div> <div style={{ display: "flex", justifyContent: "space-between", color: fc.ok ? TC.success : TC.stamp, fontWeight: 700 }}><span>{fc.ok ? "Farq (slab kam - theek)" : "Labour fot bill se ziada!"}</span><b className="rb-mono">{Math.abs(fc.diff)} sq ft</b></div> </div> ) : null} {(role === "admin" && !billVerified && onVerifyBill && !s.isOpening) ? ( (fc && !fc.ok) ? ( <button disabled style={{ marginTop: 8, width: "100%", padding: "9px", borderRadius: 6, border: "none", background: "#7A3A30", color: TC.cream, fontSize: 11.5, fontWeight: 700, cursor: "not-allowed" }}>Verify nahi ho sakta — labour fot bill se ziada</button> ) : ( <button onClick={function () { onVerifyBill(s); }} style={{ marginTop: 8, width: "100%", padding: "9px", borderRadius: 6, border: "none", background: TC.success, color: TC.cream, fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}>{t("verifyGp")}</button> ) ) : null} </div> ); })} </div> )} {ledgerFor ? ( <CustomerLedgerModal t={t} name={ledgerFor} sales={sales.filter(function (x) { return String(x.customerName || "").trim().toLowerCase() === String(ledgerFor).trim().toLowerCase(); })} onOpen={function (x) { setLedgerFor(null); onOpen(x); }} onClose={function () { setLedgerFor(null); }} /> ) : null} </div> ); } /* ---------- Stock page: khoobsurat design ke chhote hisse (sirf shakal, hisaab wahi) ---------- */
+function rbStColor(n) { return n > 0 ? TC.success : (n < 0 ? TC.stamp : TC.inkSoft); }
+function RbStCard(p) {
+  var ac = p.accent || TC.amber;
+  return (
+    <div style={Object.assign({ background: "linear-gradient(180deg, #FBF7EA 0%, #F1EAD3 100%)", borderRadius: 16, padding: "14px 14px 12px", marginBottom: 14, border: "1px solid #E2D7B5", borderTop: "4px solid " + ac, boxShadow: "0 6px 18px rgba(0,0,0,0.22)" }, p.style || {})}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
+        <span style={{ width: 36, height: 36, borderRadius: 11, background: ac, color: TC.cream, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: "0 3px 8px rgba(0,0,0,0.18)" }}>
+          {p.icon ? <Ico name={p.icon} size={18} /> : <span style={{ fontSize: 15, fontWeight: 800 }}>{p.mark || "•"}</span>}
+        </span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <div className="rb-display" style={{ fontSize: 15, color: TC.ink, fontWeight: 700, lineHeight: 1.2 }}>{p.title}</div>
+          {p.sub ? <div style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}>{p.sub}</div> : null}
+        </span>
+        {p.right || null}
+      </div>
+      {p.children}
+    </div>
+  );
+}
+function RbStTile(p) {
+  return (
+    <div style={{ background: p.bg || "#FFFDF6", borderRadius: 12, padding: "9px 6px 8px", textAlign: "center", border: "1px solid " + (p.line || "#E6DDC0"), minWidth: 0 }}>
+      <div style={{ fontSize: 9.5, letterSpacing: 0.4, textTransform: "uppercase", color: p.labelColor || TC.inkSoft, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.label}</div>
+      <div className="rb-mono" style={{ fontSize: p.big ? 22 : 17, fontWeight: 800, color: p.color || TC.ink, marginTop: 2, lineHeight: 1.15 }}>{p.value}{p.unit ? <span style={{ fontSize: 10, fontWeight: 700, color: TC.inkSoft, marginLeft: 3 }}>{p.unit}</span> : null}</div>
+    </div>
+  );
+}
+function RbStSub(p) {
+  return <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "12px 0 6px", fontSize: 10.5, fontWeight: 800, letterSpacing: 0.5, textTransform: "uppercase", color: p.color || TC.inkSoft }}><span>{p.children}</span><span style={{ flex: 1, borderTop: "1px dashed " + TC.paperLine }} /></div>;
+}
+function RbStLine(p) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 11.5, padding: "6px 9px", marginBottom: 4, borderRadius: 9, background: "#FFFDF6", border: "1px solid #EEE5CB", color: TC.inkSoft }}>
+      <span style={{ minWidth: 0 }}>{p.left}</span>
+      <span className="rb-mono" style={{ fontWeight: 800, color: p.color || TC.ink, whiteSpace: "nowrap" }}>{p.right}</span>
+    </div>
+  );
+}
+function RbStEmpty(p) { return <div style={{ fontSize: 11.5, color: TC.concrete, textAlign: "center", padding: "10px 0", background: "rgba(255,253,246,0.6)", borderRadius: 9, border: "1px dashed " + TC.paperLine }}>{p.children}</div>; }
+
+function StockSummaryCard(p) {
   var t = p.t, stockLog = p.stockLog;
   var a = React.useState({ preset: "today" }), range = a[0], setRange = a[1];
   var r = resolveRange(range);
   var filtered = stockLog.filter(function (e) { return !e.isOpening && inDateRange(e.date, r.from, r.to); });
   var totalGarden = filtered.filter(function (e) { return e.category === "garden"; }).reduce(function (s, e) { return s + Number(e.qty || 0); }, 0);
   var totalSlab = filtered.filter(function (e) { return e.category === "slab"; }).reduce(function (s, e) { return s + Number(e.qty || 0); }, 0);
-  var sorted = filtered.slice().sort(function (x, y) { return String(y.date || "").localeCompare(String(x.date || "")); });
-  return (
-    <div style={{ background: TC.paper, borderRadius: 10, padding: 12, marginBottom: 14 }}>
-      <div className="rb-display" style={{ fontSize: 12, color: TC.inkSoft, fontWeight: 600, marginBottom: 8 }}>{t("stockSummary")}</div>
-      <RangeFilter t={t} range={range} onChange={setRange} />
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 4, marginBottom: 8 }}>
-        <StatBlock label={t("garden")} value={totalGarden} />
-        <StatBlock label={t("slab")} value={totalSlab} />
-        <StatBlock label={t("total")} value={totalGarden + totalSlab} bold color={TC.success} />
+  function sortedFor(category) { return filtered.filter(function (e) { return e.category === category; }).sort(function (x, y) { return String(y.date || "").localeCompare(String(x.date || "")); }); }
+  function renderList(list, col) {
+    return list.length > 0 ? (
+      <div style={{ maxHeight: 170, overflowY: "auto" }}>
+        {list.map(function (e) {
+          return <RbStLine key={e.id} left={rbDate(e.date) + " · " + variantLabel(t, e.category, e.variant)} color={col}
+            right={<span>+{e.qty}{window.rbSuperApi && window.rbSuperApi.editStock ? <RbSupFix item={{ id: e.id, date: e.date, qty: e.qty }} noAdvanced={true} label={"Stock - " + variantLabel(t, e.category, e.variant) + " +" + e.qty + " (" + rbDate(e.date) + ")"} onSave={function (n) { window.rbSuperApi.editStock(e.id, n.qty, n.date || e.date); }} onDel={function () { window.rbSuperApi.delStock(e.id); }} /> : null}</span>} />;
+        })}
       </div>
-      {sorted.length > 0 ? (
-        <div style={{ maxHeight: 150, overflowY: "auto", borderTop: "1px dashed " + TC.paperLine, paddingTop: 8 }}>
-          {sorted.map(function (e) {
-            return (
-              <div key={e.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 11, padding: "3px 0", color: TC.inkSoft }}>
-                <span>{rbDate(e.date)} · {variantLabel(t, e.category, e.variant)}</span>
-                <span className="rb-mono" style={{ fontWeight: 700, color: TC.ink }}>{e.verified ? "" : "• "}+{e.qty}</span>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div style={{ fontSize: 11, color: TC.concrete, textAlign: "center", padding: "6px 0" }}>{t("noEntriesRange")}</div>
-      )}
-    </div>
+    ) : <RbStEmpty>{t("noEntriesRange")}</RbStEmpty>;
+  }
+  return (
+    <RbStCard accent={TC.success} icon="plus" title={t("stockSummary")} sub="Is muddat mein naya bana / aaya stock">
+      <RangeFilter t={t} range={range} onChange={setRange} />
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
+        <RbStTile label={t("garden")} value={totalGarden} color={TC.garden} />
+        <RbStTile label={t("slab")} value={totalSlab} color={TC.slab} />
+        <RbStTile label={t("total")} value={totalGarden + totalSlab} color={TC.success} bg="#EAF3E4" line="#CFE0C4" />
+      </div>
+      <RbStSub color={TC.garden}>{t("garden")}</RbStSub>
+      {renderList(sortedFor("garden"), TC.garden)}
+      <RbStSub color={TC.slab}>{t("slab")}</RbStSub>
+      {renderList(sortedFor("slab"), TC.slab)}
+    </RbStCard>
   );
 }
-
-function StockSummaryCard(p) { var t = p.t, stockLog = p.stockLog; var a = React.useState({ preset: "today" }), range = a[0], setRange = a[1]; var r = resolveRange(range); var filtered = stockLog.filter(function (e) { return !e.isOpening && inDateRange(e.date, r.from, r.to); }); var totalGarden = filtered.filter(function (e) { return e.category === "garden"; }).reduce(function (s, e) { return s + Number(e.qty || 0); }, 0); var totalSlab = filtered.filter(function (e) { return e.category === "slab"; }).reduce(function (s, e) { return s + Number(e.qty || 0); }, 0); function sortedFor(category) { return filtered.filter(function (e) { return e.category === category; }) .sort(function (x, y) { return String(y.date || "").localeCompare(String(x.date || "")); }); } var gardenSorted = sortedFor("garden"); var slabSorted = sortedFor("slab"); function renderList(list) { return list.length > 0 ? ( <div style={{ maxHeight: 150, overflowY: "auto" }}> {list.map(function (e) { return ( <div key={e.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 11, padding: "3px 0", color: TC.inkSoft }}> <span>{rbDate(e.date)} · {variantLabel(t, e.category, e.variant)}</span> <span className="rb-mono" style={{ fontWeight: 700, color: TC.ink, whiteSpace: "nowrap" }}>+{e.qty}{window.rbSuperApi && window.rbSuperApi.editStock ? <RbSupFix item={{ id: e.id, date: e.date, qty: e.qty }} noAdvanced={true} label={"Stock - " + variantLabel(t, e.category, e.variant) + " +" + e.qty + " (" + rbDate(e.date) + ")"} onSave={function (n) { window.rbSuperApi.editStock(e.id, n.qty, n.date || e.date); }} onDel={function () { window.rbSuperApi.delStock(e.id); }} /> : null}</span> </div> ); })} </div> ) : ( <div style={{ fontSize: 11, color: TC.concrete, textAlign: "center", padding: "6px 0" }}>{t("noEntriesRange")}</div> ); } return ( <div style={{ background: TC.paper, borderRadius: 10, padding: 12, marginBottom: 14 }}> <div className="rb-display" style={{ fontSize: 12, color: TC.inkSoft, fontWeight: 600, marginBottom: 8 }}>{t("stockSummary")}</div> <RangeFilter t={t} range={range} onChange={setRange} /> <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 4, marginBottom: 8 }}> <StatBlock label={t("garden")} value={totalGarden} /> <StatBlock label={t("slab")} value={totalSlab} /> <StatBlock label={t("total")} value={totalGarden + totalSlab} bold color={TC.success} /> </div> <div style={{ borderTop: "1px dashed " + TC.paperLine, paddingTop: 8 }}> <div style={{ fontSize: 10.5, color: TC.inkSoft, fontWeight: 700, marginBottom: 4 }}>{t("garden")}</div> {renderList(gardenSorted)} </div> <div style={{ borderTop: "1px dashed " + TC.paperLine, paddingTop: 8, marginTop: 8 }}> <div style={{ fontSize: 10.5, color: TC.inkSoft, fontWeight: 700, marginBottom: 4 }}>{t("slab")}</div> {renderList(slabSorted)} </div> </div> ); } function CatNamesSetter(p) {
+ function CatNamesSetter(p) {
   var t = p.t, names = p.names || {};
   var a = React.useState(names.garden || ""), g = a[0], setG = a[1];
   var b = React.useState(names.slab || ""), sl = b[0], setSl = b[1];
@@ -838,12 +877,12 @@ function CementSummaryCard(p) {
   function per(bags, qty) { return qty > 0 ? (Math.round((bags / qty) * 100) / 100) : 0; }
 
   function entryList(list, color) {
-    if (!list.length) return <div style={{ fontSize: 11, color: TC.concrete, textAlign: "center", padding: "6px 0" }}>{t("cementNoUse")}</div>;
+    if (!list.length) return <RbStEmpty>{t("cementNoUse")}</RbStEmpty>;
     return (
       <div style={{ maxHeight: 150, overflowY: "auto" }}>
         {list.map(function (e) {
           return (
-            <div key={e.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 11, padding: "3px 0", color: TC.inkSoft, gap: 8 }}>
+            <div key={e.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11.5, padding: "6px 9px", marginBottom: 4, borderRadius: 9, background: "#FFFDF6", border: "1px solid #EEE5CB", color: TC.inkSoft, gap: 8 }}>
               <span>{rbDate(e.date)} &middot; {variantLabel(t, e.category, e.variant)} &middot; +{e.qty}</span>
               <span className="rb-mono" style={{ fontWeight: 700, color: color, whiteSpace: "nowrap" }}>{e.cementBags} {t("cementBag")}<RbSupFix item={{ id: e.id, date: e.date, cementBags: e.cementBags }} noAdvanced={true} label={"Cement istemal - " + variantLabel(t, e.category, e.variant) + " +" + e.qty + " (sirf cement badle ga, slab/garder ka stock nahi)"}
                 onSave={function (n) { window.rbSuperApi.save("stockLog", Object.assign({}, e, { cementBags: Number(n.cementBags) || 0, date: n.date || e.date })); }}
@@ -856,42 +895,41 @@ function CementSummaryCard(p) {
   }
 
   return (
-    <div style={{ background: TC.paper, borderRadius: 10, padding: 12, marginBottom: 14 }}>
-      <div className="rb-display" style={{ fontSize: 12, color: TC.inkSoft, fontWeight: 600, marginBottom: 8 }}>{t("cementSummary")}</div>
+    <RbStCard accent="#8A6D3B" icon="pkg" title={t("cementSummary")} sub="Cement kitni aayi, kitni lagi, kitni baqi">
       <RangeFilter t={t} range={range} onChange={setRange} />
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 4, marginBottom: 8 }}>
-        <StatBlock label={t("bagsAdded")} value={bought} />
-        <StatBlock label={t("cementUsedRange")} value={gBags + sBags} />
-        <StatBlock label={t("bagsLeft")} value={totals.remaining} bold color={totals.remaining > 0 ? TC.success : (totals.remaining < 0 ? TC.stamp : TC.inkSoft)} />
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 10 }}>
+        <RbStTile label={t("bagsAdded")} value={bought} />
+        <RbStTile label={t("cementUsedRange")} value={gBags + sBags} color={TC.amber} />
+        <RbStTile label={t("bagsLeft")} value={totals.remaining} color={rbStColor(totals.remaining)} bg="#EAF3E4" line="#CFE0C4" />
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, borderTop: "1px dashed " + TC.paperLine, paddingTop: 8 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         {[["garden", t("cementOnGarder"), gBags, gQty, TC.garden], ["slab", t("cementOnSlab"), sBags, sQty, TC.slab]].map(function (o) {
           return (
-            <div key={o[0]} style={{ background: TC.paperDark, borderRadius: 8, padding: "8px 9px" }}>
+            <div key={o[0]} style={{ background: "#FFFDF6", borderRadius: 12, padding: "10px 11px", border: "1px solid #E6DDC0", borderLeft: "4px solid " + o[4] }}>
               <div style={{ fontSize: 10, color: TC.inkSoft, fontWeight: 700, marginBottom: 3 }}>{o[1]}</div>
-              <div className="rb-mono" style={{ fontSize: 16, fontWeight: 700, color: o[4] }}>{o[2]} <span style={{ fontSize: 10, color: TC.inkSoft }}>{t("cementBag")}</span></div>
+              <div className="rb-mono" style={{ fontSize: 20, fontWeight: 800, color: o[4] }}>{o[2]} <span style={{ fontSize: 10, color: TC.inkSoft }}>{t("cementBag")}</span></div>
               <div style={{ fontSize: 9.5, color: TC.inkSoft, marginTop: 2 }}>{o[3]} {t("pieces")} &middot; {t("cementPerPiece")} {per(o[2], o[3])}</div>
             </div>
           );
         })}
       </div>
-      <div style={{ borderTop: "1px dashed " + TC.paperLine, paddingTop: 8, marginTop: 8 }}>
-        <div style={{ fontSize: 10.5, color: TC.garden, fontWeight: 700, marginBottom: 4 }}>{t("garden")}</div>
+      <div>
+        <RbStSub color={TC.garden}>{t("garden")}</RbStSub>
         {entryList(gRows, TC.garden)}
       </div>
-      <div style={{ borderTop: "1px dashed " + TC.paperLine, paddingTop: 8, marginTop: 8 }}>
-        <div style={{ fontSize: 10.5, color: TC.slab, fontWeight: 700, marginBottom: 4 }}>{t("slab")}</div>
+      <div>
+        <RbStSub color={TC.slab}>{t("slab")}</RbStSub>
         {entryList(sRows, TC.slab)}
       </div>
-      <div style={{ borderTop: "1px dashed " + TC.paperLine, paddingTop: 8, marginTop: 8 }}>
-        <div style={{ fontSize: 10.5, color: TC.inkSoft, fontWeight: 700, marginBottom: 4 }}>{t("cementPurchased")}</div>
+      <div>
+        <RbStSub color={TC.inkSoft}>{t("cementPurchased")}</RbStSub>
         {buys.length === 0 ? (
-          <div style={{ fontSize: 11, color: TC.concrete, textAlign: "center", padding: "6px 0" }}>{t("cementNoBuy")}</div>
+          <RbStEmpty>{t("cementNoBuy")}</RbStEmpty>
         ) : (
           <div style={{ maxHeight: 120, overflowY: "auto" }}>
             {buys.map(function (x) {
               return (
-                <div key={x.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 11, padding: "3px 0", color: TC.inkSoft, gap: 8 }}>
+                <div key={x.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11.5, padding: "6px 9px", marginBottom: 4, borderRadius: 9, background: "#FFFDF6", border: "1px solid #EEE5CB", color: TC.inkSoft, gap: 8 }}>
                   <span>{rbDate(x.date)} &middot; {supName[x.supplierId] || "-"}</span>
                   <span className="rb-mono" style={{ fontWeight: 700, color: TC.ink, whiteSpace: "nowrap" }}>+{rbQtyOf(x)} {t("cementBag")}{Number(x.rate) ? " x " + rbMoney(x.rate) + " = " + rbMoney(x.amount) : ""}<RbSupFix item={{ id: x.id, date: x.date, qty: rbQtyOf(x), rate: Number(x.rate) || 0 }} noAdvanced={true} label={"Cement khareed - " + (supName[x.supplierId] || "")}
                     onSave={function (n) { var q = Number(n.qty) || 0, rt = Number(n.rate) || 0; window.rbSuperApi.save("purchases", Object.assign({}, x, { date: n.date || x.date, qty: q, bags: rbMaterialOf(x) === "cement" ? q : x.bags, rate: rt, amount: q * rt + Math.max(0, Number(x.kiraya) || 0) })); }}
@@ -902,7 +940,7 @@ function CementSummaryCard(p) {
           </div>
         )}
       </div>
-    </div>
+    </RbStCard>
   );
 }
 
@@ -2871,25 +2909,28 @@ function StockTab(p) {
         </div>
       ) : null}
 
-      <button onClick={function () { setPartyOpen(true); }} style={{ width: "100%", marginBottom: 14, padding: "12px", borderRadius: 8, border: "none", background: TC.amber, color: TC.ink, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>Dusri factory - slab / garder len-den</button>
+      <button onClick={function () { setPartyOpen(true); }} style={{ width: "100%", marginBottom: 14, padding: "13px 14px", borderRadius: 14, border: "none", background: "linear-gradient(135deg, #D49A35 0%, #A9701A 100%)", color: TC.ink, fontSize: 14, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", gap: 10, boxShadow: "0 5px 14px rgba(0,0,0,0.25)", textAlign: "start" }}>
+        <span style={{ width: 34, height: 34, borderRadius: 10, background: "rgba(255,255,255,0.28)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Ico name="swap" size={18} /></span>
+        <span style={{ flex: 1 }}>Dusri factory - slab / garder len-den<div style={{ fontSize: 10.5, fontWeight: 600, opacity: 0.8 }}>Dusri factory ko diya / un se liya maal</div></span>
+        <Ico name="chev" size={16} />
+      </button>
       {partyOpen ? <RbPartyModal t={t} parties={p.parties || []} partyLog={p.partyLog || []} variantsFor={variantsFor} remainingFor={remainingFor} onAddParty={p.onAddParty} onAddEntry={p.onAddPartyEntry} onClose={function () { setPartyOpen(false); }} /> : null}
       {p.canSupplier ? (
-      <div style={{ background: TC.paper, borderRadius: 10, padding: 12, marginBottom: 14 }}>
-        <div className="rb-display" style={{ fontSize: 12, color: TC.inkSoft, fontWeight: 600, marginBottom: 8 }}>{t("materials")}</div>
+      <RbStCard accent="#7A5A3A" icon="grid" title={t("materials")} sub="Cement, ret, crush waghera - aayi, kharch, baqi">
         {isSuperAdm && p.onSaveMaterialOpening ? <button onClick={function () { setMatOpenOpen(true); }} style={{ width: "100%", marginBottom: 8, padding: "8px", borderRadius: 7, border: "1.5px dashed " + TC.amber, background: "transparent", color: "#8A5A10", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Maal ka purana stock (opening) - Super Admin</button> : null}
         {matOpenOpen ? <RbMaterialOpeningModal t={t} materials={p.materials || []} value={p.materialOpening || {}} onClose={function () { setMatOpenOpen(false); }} onSave={function (m, d) { p.onSaveMaterialOpening(m, d); setMatOpenOpen(false); }} /> : null}
         {(p.materials || []).map(function (m) {
           var mt = p.materialTotals ? p.materialTotals(m.id) : { added: 0, used: 0, remaining: 0 };
           return (
-            <div key={m.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "5px 0", borderBottom: "1px dashed " + TC.paperLine }}>
+            <div key={m.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "10px 10px", marginBottom: 8, borderRadius: 12, background: "#FFFDF6", border: "1px solid #E6DDC0", borderLeft: "4px solid " + rbStColor(mt.remaining) }}>
               <div style={{ minWidth: 74 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 700, color: TC.ink }}>{m.name}</div>
-                <div style={{ fontSize: 9, color: TC.concrete }}>{m.unit}</div>
+                <div style={{ fontSize: 13.5, fontWeight: 800, color: TC.ink }}>{m.name}</div>
+                <div style={{ fontSize: 9.5, color: TC.concrete, fontWeight: 700 }}>{m.unit}</div>
               </div>
-              <div style={{ flex: 1, display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 4 }}>
-                <StatBlock label={t("bagsAdded")} value={mt.added} />
-                <StatBlock label={t("bagsUsed")} value={mt.used} />
-                <StatBlock label={t("bagsLeft")} value={mt.remaining} bold color={mt.remaining > 0 ? TC.success : (mt.remaining < 0 ? TC.stamp : TC.inkSoft)} />
+              <div style={{ flex: 1, display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 5 }}>
+                <RbStTile label={t("bagsAdded")} value={mt.added} bg="#F7F1DF" />
+                <RbStTile label={t("bagsUsed")} value={mt.used} bg="#F7F1DF" color={TC.amber} />
+                <RbStTile label={t("bagsLeft")} value={mt.remaining} color={rbStColor(mt.remaining)} bg="#EAF3E4" line="#CFE0C4" />
               </div>
               {p.onEditMaterial && !(matEdit && matEdit.id === m.id) ? (
                 <div style={{ width: "100%", display: "flex", gap: 6, justifyContent: "flex-end" }}>
@@ -2907,83 +2948,86 @@ function StockTab(p) {
         ) : (
           <button type="button" onClick={function () { setMatEdit({ id: "__new", name: "", unit: "" }); }} style={{ width: "100%", marginTop: 8, padding: "9px", borderRadius: 8, border: "1.5px dashed " + TC.garden, background: "transparent", color: TC.garden, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>+ Naya raw material add karein</button>
         )) : null}
-      </div>
+      </RbStCard>
       ) : null}
 
-      <div style={{ background: TC.paper, borderRadius: 10, padding: 12, marginBottom: 14, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      {/* Garder / Slab maujood - bara card, dabane se neeche us ki list */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
         {["garden", "slab"].map(function (cc) {
-          var tot = categoryTotal(cc);
+          var tot = categoryTotal(cc), on = cat === cc, cl = cc === "garden" ? TC.garden : TC.slab, dk = cc === "garden" ? TC.gardenDark : TC.slabDark;
           return (
-            <div key={cc}>
-              <div className="rb-display" style={{ fontSize: 11, color: TC.inkSoft, fontWeight: 600, marginBottom: 5 }}>{t(cc)} {t("total")}</div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 3 }}>
-                <StatBlock label={t("added")} value={tot.added} />
-                <StatBlock label={t("sold")} value={tot.sold} />
-                <StatBlock label={t("remaining")} value={tot.remaining} bold color={tot.remaining > 0 ? TC.success : (tot.remaining < 0 ? TC.stamp : TC.inkSoft)} />
+            <button key={cc} onClick={function () { setCat(cc); }} style={{ textAlign: "start", padding: "14px 14px 12px", borderRadius: 18, cursor: "pointer", border: "2.5px solid " + (on ? "#F2C46B" : "transparent"), background: "linear-gradient(140deg, " + cl + " 0%, " + dk + " 100%)", color: TC.cream, boxShadow: on ? "0 8px 20px rgba(0,0,0,0.35)" : "0 4px 12px rgba(0,0,0,0.25)", opacity: on ? 1 : 0.82, position: "relative", overflow: "hidden" }}>
+              <span style={{ position: "absolute", right: -18, top: -18, width: 80, height: 80, borderRadius: "50%", background: "rgba(255,255,255,0.08)" }} />
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", opacity: 0.9 }}>{t(cc)} · {t("remaining")}</span>
+                {on ? <span style={{ width: 20, height: 20, borderRadius: "50%", background: "#F2C46B", color: TC.ink, display: "flex", alignItems: "center", justifyContent: "center" }}><Ico name="check" size={12} /></span> : null}
               </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-        {[["garden", t("garden"), TC.garden], ["slab", t("slab"), TC.slab]].map(function (o) {
-          var id = o[0], label = o[1], color = o[2], on = cat === id;
-          return (
-            <button key={id} onClick={function () { setCat(id); }} style={{
-              flex: 1, padding: "10px 8px", borderRadius: 8, border: "2px solid " + (on ? color : "#3A362C"),
-              background: on ? color : "transparent", color: on ? TC.cream : "#A39C8A",
-              fontSize: 13, fontWeight: 600, cursor: "pointer"
-            }}>{label}</button>
+              <div className="rb-mono" style={{ fontSize: 32, fontWeight: 800, lineHeight: 1.1, margin: "6px 0 4px", color: tot.remaining < 0 ? "#FFB4A8" : TC.cream }}>{tot.remaining}<span style={{ fontSize: 12, fontWeight: 700, opacity: 0.8, marginLeft: 4 }}>nagg</span></div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 10.5 }}>
+                <span style={{ background: "rgba(255,255,255,0.16)", padding: "2px 8px", borderRadius: 20 }}>{t("added")} <b className="rb-mono">{tot.added}</b></span>
+                <span style={{ background: "rgba(255,255,255,0.16)", padding: "2px 8px", borderRadius: 20 }}>{t("sold")} <b className="rb-mono">{tot.sold}</b></span>
+              </div>
+            </button>
           );
         })}
       </div>
 
       {!anyStock ? (
-        <div style={{ marginBottom: 12, fontSize: 11.5, color: TC.concrete, textAlign: "center" }}>{t("noStockYet")}</div>
+        <div style={{ marginBottom: 12 }}><RbStEmpty>{t("noStockYet")}</RbStEmpty></div>
       ) : null}
 
       {canAdd ? (
         <button onClick={function () { setBulkOpen(true); }} style={{
-          width: "100%", marginBottom: 10, padding: "12px", borderRadius: 8, border: "none", background: TC.garden,
-          color: TC.cream, fontSize: 13.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6
-        }}><Ico name="plus" size={15} /> List se stock add karein (sab size ek saath)</button>
+          width: "100%", marginBottom: 10, padding: "14px", borderRadius: 14, border: "none", background: "linear-gradient(135deg, #6E9150 0%, " + TC.gardenDark + " 100%)",
+          color: TC.cream, fontSize: 14, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: "0 5px 14px rgba(0,0,0,0.28)", letterSpacing: 0.2
+        }}><span style={{ width: 26, height: 26, borderRadius: 8, background: "rgba(255,255,255,0.2)", display: "flex", alignItems: "center", justifyContent: "center" }}><Ico name="plus" size={16} /></span> List se stock add karein (sab size ek saath)</button>
       ) : null}
       {isSuperAdm ? (
-        <button onClick={function () { setOpenStockOpen(true); }} style={{ width: "100%", marginBottom: 10, padding: "11px", borderRadius: 8, border: "1.5px dashed " + TC.amber, background: "transparent", color: TC.amber, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Purana stock darj karein (opening) - Super Admin</button>
+        <button onClick={function () { setOpenStockOpen(true); }} style={{ width: "100%", marginBottom: 10, padding: "11px", borderRadius: 14, border: "1.5px dashed " + TC.amber, background: "rgba(184,121,30,0.08)", color: TC.amber, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Purana stock darj karein (opening) - Super Admin</button>
       ) : null}
       {openStockOpen ? <RbOpeningStockModal t={t} variantsFor={variantsFor} startCat={cat} onClose={function () { setOpenStockOpen(false); }} onSave={function (rows, d) { p.onAddOpeningStock(rows, d); rbDraftClear("openingstock"); setOpenStockOpen(false); }} /> : null}
 
       {p.stockLedgerRows ? <RbLedgerButton onClick={function () { setStockLedger(true); }} label={"Stock ka ledger - " + t(cat)} /> : null}
       {stockLedger ? <RbStockLedger t={t} cat={cat} variants={rbBachaLast(cat, variants)} rowsFor={p.stockLedgerRows} onClose={function () { setStockLedger(false); }} /> : null}
       {true ? (
-        <div style={{ background: TC.paper, borderRadius: 10, padding: "6px 8px" }}>
-          {variants.every(function (v) { return remainingFor(cat, v) === 0; }) ? <div style={{ fontSize: 12, color: TC.concrete, textAlign: "center", padding: "10px 0" }}>Is waqt {t(cat)} stock mein kuch maujood nahi</div> : null}
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr>
-              {["Size", "Maujood", ""].map(function (h, hi) { return <th key={hi} style={{ fontSize: 10.5, color: TC.inkSoft, fontWeight: 700, textAlign: hi === 0 ? "left" : "right", padding: "6px 4px", borderBottom: "1.5px solid " + TC.paperLine }}>{h}</th>; })}
-            </tr></thead>
-            <tbody>
-              {rbBachaLast(cat, variants).filter(function (v) { return remainingFor(cat, v) !== 0; }).map(function (v) {
-                var added = stockTotals.added[cat][v] || 0, sold = stockTotals.sold[cat][v] || 0, remaining = remainingFor(cat, v), bacha = rbIsBacha(cat, v);
-                var td = { fontSize: 13, color: TC.ink, textAlign: "right", padding: "7px 4px", borderBottom: "1px dashed " + TC.paperLine, whiteSpace: "nowrap" };
-                var ib = { width: 28, height: 28, borderRadius: 7, border: "none", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", marginLeft: 3, verticalAlign: "middle" };
-                return (
-                  <tr key={v} style={{ background: bacha ? "rgba(110,198,255,0.13)" : "transparent" }}>
-                    <td className="rb-mono" style={Object.assign({}, td, { textAlign: "left", fontWeight: 700, color: bacha ? "#1C6FA8" : TC.ink })}>{rbVariantNum(cat, v)}{cat === "garden" ? " ft" : ""}{variantCustomLabel(cat, v) ? " " + variantCustomLabel(cat, v) : ""}</td>
-                    <td style={Object.assign({}, td, { fontWeight: 800, fontSize: 15, color: remaining > 0 ? TC.success : (remaining < 0 ? TC.stamp : TC.inkSoft) })}>{remaining}</td>
-                    <td style={Object.assign({}, td, { padding: "4px 0" })}>
-                      {/* ek ek size ka + button band - stock sirf list se add hota hai */}
-                      <button onClick={function () { setHistoryFor(v); }} style={Object.assign({}, ib, { background: TC.paperDark, color: TC.ink })}><Ico name="history" size={14} /></button>
-                      {canEdit ? <button onClick={function () { setEditingVariant(v); }} style={Object.assign({}, ib, { background: "transparent", color: TC.inkSoft })}><Ico name="pencil" size={13} /></button> : null}
-                    </td>
-                  </tr>
-                );
-              })}
-              {(function () { var a = 0, so = 0, re = 0; variants.forEach(function (v) { a += stockTotals.added[cat][v] || 0; so += stockTotals.sold[cat][v] || 0; re += remainingFor(cat, v); }); var tdb = { fontSize: 13, fontWeight: 800, color: TC.ink, textAlign: "right", padding: "7px 4px" }; return <tr><td style={Object.assign({}, tdb, { textAlign: "left" })}>Kul maujood</td><td style={Object.assign({}, tdb, { color: TC.success, fontSize: 15 })}>{re}</td><td></td></tr>; })()}
-            </tbody>
-          </table>
-        </div>
+        <RbStCard accent={cat === "garden" ? TC.garden : TC.slab} icon="pkg" title={t(cat) + " ka stock"} sub="Har size ka maujood maal (nagg)"
+          right={<span className="rb-mono" style={{ background: cat === "garden" ? TC.garden : TC.slab, color: TC.cream, padding: "4px 10px", borderRadius: 20, fontSize: 12, fontWeight: 800, whiteSpace: "nowrap" }}>{variants.reduce(function (n, v) { return n + remainingFor(cat, v); }, 0)} nagg</span>}>
+          {(function () {
+            var col = cat === "garden" ? TC.garden : TC.slab;
+            var list = rbBachaLast(cat, variants).filter(function (v) { return remainingFor(cat, v) !== 0; });
+            if (!list.length) return <RbStEmpty>Is waqt {t(cat)} stock mein kuch maujood nahi</RbStEmpty>;
+            var ib = { width: 28, height: 28, borderRadius: 8, border: "none", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 };
+            function tile(v) {
+              var remaining = remainingFor(cat, v), bacha = rbIsBacha(cat, v);
+              return (
+                <div key={v} style={{ background: bacha ? "#EAF4FB" : "#FFFDF6", borderRadius: 12, padding: "9px 9px 8px 11px", border: "1px solid " + (bacha ? "#C6DFF0" : "#E6DDC0"), borderLeft: "4px solid " + (bacha ? "#3D8FC9" : col), minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
+                    <span className="rb-mono" style={{ fontWeight: 800, fontSize: 13.5, color: bacha ? "#1C6FA8" : TC.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{rbVariantNum(cat, v)}{cat === "garden" ? " ft" : ""}{variantCustomLabel(cat, v) ? " " + variantCustomLabel(cat, v) : ""}</span>
+                    <span style={{ display: "flex", gap: 3 }}>
+                      <button onClick={function () { setHistoryFor(v); }} title="History" style={Object.assign({}, ib, { background: "#EFE6CB", color: TC.ink })}><Ico name="history" size={14} /></button>
+                      {canEdit ? <button onClick={function () { setEditingVariant(v); }} title="Edit" style={Object.assign({}, ib, { background: "transparent", color: TC.inkSoft })}><Ico name="pencil" size={13} /></button> : null}
+                    </span>
+                  </div>
+                  <div className="rb-mono" style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.1, marginTop: 2, color: rbStColor(remaining) }}>{remaining}</div>
+                  <div style={{ fontSize: 9.5, color: TC.inkSoft, fontWeight: 700 }}>nagg maujood</div>
+                </div>
+              );
+            }
+            var main = list.filter(function (v) { return !rbIsBacha(cat, v); }), bach = list.filter(function (v) { return rbIsBacha(cat, v); });
+            var grid = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(128px, 1fr))", gap: 8 };
+            var re = 0; variants.forEach(function (v) { re += remainingFor(cat, v); });
+            return (
+              <React.Fragment>
+                {main.length ? <div style={grid}>{main.map(tile)}</div> : null}
+                {bach.length ? <React.Fragment><RbStSub color="#1C6FA8">Bacha slab</RbStSub><div style={grid}>{bach.map(tile)}</div></React.Fragment> : null}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 12, padding: "11px 14px", borderRadius: 12, background: "linear-gradient(135deg, " + col + " 0%, " + (cat === "garden" ? TC.gardenDark : TC.slabDark) + " 100%)", color: TC.cream }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: 0.4 }}>Kul maujood</span>
+                  <span className="rb-mono" style={{ fontSize: 20, fontWeight: 800 }}>{re} <span style={{ fontSize: 11, opacity: 0.8 }}>nagg</span></span>
+                </div>
+              </React.Fragment>
+            );
+          })()}
+        </RbStCard>
       ) : (
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {variants.map(function (v) {
@@ -3020,7 +3064,7 @@ function StockTab(p) {
 
       {canEdit ? (
       <button onClick={function () { setAddingVariant(true); }} style={{
-        width: "100%", marginTop: 10, padding: "10px", borderRadius: 8, border: "1.5px dashed " + TC.concrete,
+        width: "100%", marginTop: 0, marginBottom: 10, padding: "11px", borderRadius: 14, border: "1.5px dashed " + TC.concrete,
         background: "transparent", color: "#A39C8A", fontSize: 12.5, fontWeight: 600, cursor: "pointer",
         display: "flex", alignItems: "center", justifyContent: "center", gap: 6
       }}>
@@ -5747,48 +5791,55 @@ function RbStockRangeReport(p) {
   var th = { fontSize: 10.5, color: TC.inkSoft, fontWeight: 700, textAlign: "right", padding: "5px 4px", borderBottom: "1.5px solid " + TC.paperLine };
   var td = { fontSize: 12.5, color: TC.ink, textAlign: "right", padding: "6px 4px", borderBottom: "1px dashed " + TC.paperLine, whiteSpace: "nowrap" };
   var label = !r.from && !r.to ? "Shuru se ab tak" : (r.from ? rbDate(r.from) : "") + " se " + (r.to ? rbDate(r.to) : rbDate(rbToday())) + " tak";
+  var col = cat === "garden" ? TC.garden : TC.slab;
+  var th = { fontSize: 10, letterSpacing: 0.4, textTransform: "uppercase", color: TC.cream, fontWeight: 800, textAlign: "right", padding: "8px 6px", background: col };
+  var td = { fontSize: 12.5, color: TC.ink, textAlign: "right", padding: "7px 6px", borderBottom: "1px solid #EEE5CB", whiteSpace: "nowrap" };
   return (
-    <div style={{ background: TC.paper, borderRadius: 10, padding: 12, marginBottom: 14 }}>
-      <div className="rb-display" style={{ fontSize: 13, color: TC.ink, fontWeight: 700, marginBottom: 8 }}>Stock hisaab - date se date</div>
+    <RbStCard accent={TC.amber} icon="history" title="Stock hisaab - date se date" sub={label}>
       <RangeFilter t={t} range={range} onChange={setRange} />
-      <div style={{ fontSize: 11.5, color: TC.inkSoft, fontWeight: 700, marginBottom: 8 }}>{label}</div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>
-        {["garden", "slab"].map(function (cc) { var x = tot(cc), on = cat === cc; return (
-          <button key={cc} onClick={function () { setCat(cc); }} style={{ textAlign: "start", padding: "8px 10px", borderRadius: 8, border: "2px solid " + (on ? (cc === "garden" ? TC.garden : TC.slab) : TC.paperLine), background: on ? (cc === "garden" ? "#E3EBD9" : "#DCE6EA") : "transparent", cursor: "pointer" }}>
-            <div style={{ fontSize: 12.5, fontWeight: 800, color: TC.ink, marginBottom: 3 }}>{t(cc)}</div>
-            <div style={{ fontSize: 11, color: TC.ink }}>Bana: <b>{x.made}</b> · Bika: <b>{x.sold}</b></div>
-            <div style={{ fontSize: 11, color: TC.ink }}>Wastage: <b>{x.wasted}</b> · Maujood: <b style={{ color: x.closing < 0 ? TC.stamp : TC.success }}>{x.closing}</b></div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
+        {["garden", "slab"].map(function (cc) { var x = tot(cc), on = cat === cc, cl = cc === "garden" ? TC.garden : TC.slab, dk = cc === "garden" ? TC.gardenDark : TC.slabDark; return (
+          <button key={cc} onClick={function () { setCat(cc); }} style={{ textAlign: "start", padding: "11px 12px", borderRadius: 14, border: "2px solid " + (on ? "#F2C46B" : "transparent"), background: on ? "linear-gradient(135deg, " + cl + " 0%, " + dk + " 100%)" : "#FFFDF6", color: on ? TC.cream : TC.ink, cursor: "pointer", boxShadow: on ? "0 4px 12px rgba(0,0,0,0.22)" : "none", outline: on ? "none" : "1px solid #E6DDC0" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }}>
+              <span style={{ fontSize: 13.5, fontWeight: 800 }}>{t(cc)}</span>
+              <span className="rb-mono" style={{ fontSize: 20, fontWeight: 800, color: on ? TC.cream : rbStColor(x.closing) }}>{x.closing}</span>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 4, fontSize: 10, opacity: on ? 0.95 : 1 }}>
+              <span>Bana <b className="rb-mono">{x.made}</b></span><span>Bika <b className="rb-mono">{x.sold}</b></span><span>Wast. <b className="rb-mono">{x.wasted}</b></span>
+            </div>
           </button>); })}
       </div>
+      <div style={{ borderRadius: 12, overflow: "hidden", border: "1px solid #E6DDC0", background: "#FFFDF6" }}>
       <table style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead><tr>
           <th style={Object.assign({}, th, { textAlign: "left" })}>Size</th>
           <th style={th}>Bana</th><th style={th}>Bika</th><th style={th}>Wastage</th><th style={th}>Maujood</th>
         </tr></thead>
         <tbody>
-          {rows.length === 0 ? <tr><td colSpan={5} style={Object.assign({}, td, { textAlign: "center", color: TC.concrete })}>Is waqt mein koi hisaab nahi</td></tr> : rows.map(function (o) {
+          {rows.length === 0 ? <tr><td colSpan={5} style={Object.assign({}, td, { textAlign: "center", color: TC.concrete })}>Is waqt mein koi hisaab nahi</td></tr> : rows.map(function (o, i) {
             var bacha = rbIsBacha(cat, o.v);
             return (
-              <tr key={String(o.v)}>
-                <td className="rb-mono" style={Object.assign({}, td, { textAlign: "left", fontWeight: 700, color: bacha ? "#1C6FA8" : TC.ink })}>{rbVariantNum(cat, o.v)}{cat === "garden" ? " ft" : ""}{variantCustomLabel(cat, o.v) ? " " + variantCustomLabel(cat, o.v) : ""}</td>
+              <tr key={String(o.v)} style={{ background: bacha ? "rgba(110,198,255,0.13)" : (i % 2 ? "#F7F1DF" : "transparent") }}>
+                <td className="rb-mono" style={Object.assign({}, td, { textAlign: "left", fontWeight: 800, color: bacha ? "#1C6FA8" : TC.ink })}>{rbVariantNum(cat, o.v)}{cat === "garden" ? " ft" : ""}{variantCustomLabel(cat, o.v) ? " " + variantCustomLabel(cat, o.v) : ""}</td>
                 <td style={td}>{o.x.made || ""}</td>
                 <td style={td}>{o.x.sold || ""}</td>
-                <td style={td}>{o.x.wasted || ""}</td>
-                <td style={Object.assign({}, td, { fontWeight: 800, color: o.x.closing < 0 ? TC.stamp : TC.success })}>{o.x.closing}</td>
+                <td style={Object.assign({}, td, { color: o.x.wasted ? TC.stamp : TC.ink })}>{o.x.wasted || ""}</td>
+                <td style={td}><span className="rb-mono" style={{ display: "inline-block", minWidth: 34, textAlign: "center", padding: "2px 8px", borderRadius: 20, fontWeight: 800, color: TC.cream, background: o.x.closing < 0 ? TC.stamp : (o.x.closing > 0 ? TC.success : "#A9A28F") }}>{o.x.closing}</span></td>
               </tr>
             );
           })}
-          <tr>
+          <tr style={{ background: "#EFE6CB" }}>
             <td style={Object.assign({}, td, { textAlign: "left", fontWeight: 800, borderBottom: "none" })}>Kul</td>
             <td style={Object.assign({}, td, { fontWeight: 800, borderBottom: "none" })}>{T.made}</td>
             <td style={Object.assign({}, td, { fontWeight: 800, borderBottom: "none" })}>{T.sold}</td>
             <td style={Object.assign({}, td, { fontWeight: 800, borderBottom: "none" })}>{T.wasted}</td>
-            <td style={Object.assign({}, td, { fontWeight: 800, borderBottom: "none", color: TC.success })}>{T.closing}</td>
+            <td style={Object.assign({}, td, { fontWeight: 800, borderBottom: "none", color: TC.success, fontSize: 14 })}>{T.closing}</td>
           </tr>
         </tbody>
       </table>
-      <div style={{ fontSize: 10, color: TC.concrete, marginTop: 6 }}>Bika = gate pass se nikla maal (wapsi minus). Maujood = aakhri date par stock mein.</div>
-    </div>
+      </div>
+      <div style={{ fontSize: 10, color: TC.concrete, marginTop: 8 }}>Bika = gate pass se nikla maal (wapsi minus). Maujood = aakhri date par stock mein.</div>
+    </RbStCard>
   );
 }
 
