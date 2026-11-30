@@ -2964,8 +2964,8 @@ function StockTab(p) {
               </div>
               <div className="rb-mono" style={{ fontSize: 32, fontWeight: 800, lineHeight: 1.1, margin: "6px 0 4px", color: tot.remaining < 0 ? "#FFB4A8" : TC.cream }}>{tot.remaining}<span style={{ fontSize: 12, fontWeight: 700, opacity: 0.8, marginLeft: 4 }}>nagg</span></div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 10.5 }}>
-                <span style={{ background: "rgba(255,255,255,0.16)", padding: "2px 8px", borderRadius: 20 }}>{t("added")} <b className="rb-mono">{tot.added}</b></span>
-                <span style={{ background: "rgba(255,255,255,0.16)", padding: "2px 8px", borderRadius: 20 }}>{t("sold")} <b className="rb-mono">{tot.sold}</b></span>
+                <span style={{ background: "rgba(255,255,255,0.16)", padding: "2px 8px", borderRadius: 20 }}>Bana <b className="rb-mono">{tot.added}</b></span>
+                <span style={{ background: "rgba(255,255,255,0.16)", padding: "2px 8px", borderRadius: 20 }}>Bika <b className="rb-mono">{tot.sold}</b></span>
               </div>
             </button>
           );
