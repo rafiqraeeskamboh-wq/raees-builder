@@ -1873,13 +1873,13 @@ function RaeesBuilderApp() {
     return entry.id;
   }
 
-  function addPurchase(supplierId, qty, rate, date, materialId, storeId) {
+  function addPurchase(supplierId, qty, rate, date, materialId, storeId, kiraya) {
     if (rbSuperNoTx()) return;
-    var b = Number(qty) || 0, r = Number(rate) || 0;
+    var b = Number(qty) || 0, r = Number(rate) || 0, kr = Math.max(0, Number(kiraya) || 0);
     var mid = materialId || "cement";
     if (!supplierId || b <= 0) return;
     var mm = null; materials.forEach(function (x) { if (x.id === mid) mm = x; });
-    var entry = { id: rbUid(), supplierId: supplierId, material: mid, materialName: mm ? mm.name : mid, unit: mm ? mm.unit : "", qty: b, bags: mid === "cement" ? b : 0, rate: r, amount: b * r, date: date || rbToday(), store: storeId || RB_STORE, by: role, byName: rbSessionName(), createdAt: new Date().toISOString() };
+    var entry = { id: rbUid(), supplierId: supplierId, material: mid, materialName: mm ? mm.name : mid, unit: mm ? mm.unit : "", qty: b, bags: mid === "cement" ? b : 0, rate: r, kiraya: kr, amount: b * r + kr, date: date || rbToday(), store: storeId || RB_STORE, by: role, byName: rbSessionName(), createdAt: new Date().toISOString() };
     setPurchases(function (a) { return [entry].concat(a); });
     showToast(t("buyMaterial"));
     logActivity("material_bought", (mm ? mm.name : mid) + " " + b);

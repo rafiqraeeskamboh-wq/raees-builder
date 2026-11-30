@@ -894,7 +894,7 @@ function CementSummaryCard(p) {
                 <div key={x.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 11, padding: "3px 0", color: TC.inkSoft, gap: 8 }}>
                   <span>{rbDate(x.date)} &middot; {supName[x.supplierId] || "-"}</span>
                   <span className="rb-mono" style={{ fontWeight: 700, color: TC.ink, whiteSpace: "nowrap" }}>+{rbQtyOf(x)} {t("cementBag")}{Number(x.rate) ? " x " + rbMoney(x.rate) + " = " + rbMoney(x.amount) : ""}<RbSupFix item={{ id: x.id, date: x.date, qty: rbQtyOf(x), rate: Number(x.rate) || 0 }} noAdvanced={true} label={"Cement khareed - " + (supName[x.supplierId] || "")}
-                    onSave={function (n) { var q = Number(n.qty) || 0, rt = Number(n.rate) || 0; window.rbSuperApi.save("purchases", Object.assign({}, x, { date: n.date || x.date, qty: q, bags: rbMaterialOf(x) === "cement" ? q : x.bags, rate: rt, amount: q * rt })); }}
+                    onSave={function (n) { var q = Number(n.qty) || 0, rt = Number(n.rate) || 0; window.rbSuperApi.save("purchases", Object.assign({}, x, { date: n.date || x.date, qty: q, bags: rbMaterialOf(x) === "cement" ? q : x.bags, rate: rt, amount: q * rt + Math.max(0, Number(x.kiraya) || 0) })); }}
                     onDel={function () { window.rbSuperApi.del("purchases", x.id); }} /></span>
                 </div>
               );
@@ -1335,6 +1335,7 @@ function SupplierModal(p) {
   var c3 = React.useState(rbToday()), pDate = c3[0], setPDate = c3[1];
   var m1 = React.useState("cement"), pMat = m1[0], setPMat = m1[1];
   var m9 = React.useState(""), pStore = m9[0], setPStore = m9[1];
+  var kr = React.useState(""), pKiraya = kr[0], setPKiraya = kr[1];
   var m2 = React.useState(false), addMat = m2[0], setAddMat = m2[1];
   var m3 = React.useState(""), matName = m3[0], setMatName = m3[1];
   var m4 = React.useState(""), matUnit = m4[0], setMatUnit = m4[1];
@@ -1396,7 +1397,7 @@ function SupplierModal(p) {
           /* ---- Maal kharid + Adaigi: naya khoobsurat design (kaam wahi purana) ---- */
           var buyOk = Number(pBags) > 0 && !!pStore;
           var payOk = Number(payAmt) > 0 && !!supNote.trim();
-          var buyTotal = (Number(pBags) || 0) * (Number(pRate) || 0);
+          var buyTotal = (Number(pBags) || 0) * (Number(pRate) || 0) + Math.max(0, Number(pKiraya) || 0);
           var lbl = { fontSize: 10.5, color: "#A39C8A", fontWeight: 700, marginBottom: 4, letterSpacing: 0.3 };
           var fld = { width: "100%", boxSizing: "border-box", padding: "11px 12px", borderRadius: 10, border: "1.5px solid #4A4436", background: "#1C1A15", color: TC.cream, fontSize: 15, outline: "none" };
           function card(accent) { return { position: "relative", background: "linear-gradient(180deg, #312C24 0%, #26221C 100%)", borderRadius: 14, padding: "14px 14px 14px 16px", marginBottom: 12, border: "1px solid #3A362C", borderLeft: "5px solid " + accent, boxShadow: "0 4px 14px rgba(0,0,0,.28)" }; }
@@ -1434,13 +1435,15 @@ function SupplierModal(p) {
                     <input type="number" inputMode="numeric" value={pRate} onChange={function (e) { setPRate(e.target.value); }} placeholder="0" style={fld} />
                   </div>
                 </div>
+                <div style={lbl}>KIRAYA (Rs) — agar ho</div>
+                <input type="number" inputMode="numeric" value={pKiraya} onChange={function (e) { setPKiraya(e.target.value); }} placeholder="0" style={Object.assign({}, fld, { marginBottom: 10 })} />
                 <div style={lbl}>DATE</div>
                 <input type="date" value={pDate} onChange={function (e) { setPDate(e.target.value); }} style={fld} />
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 12, padding: "11px 14px", borderRadius: 10, background: "rgba(92,122,63,.18)", border: "1px dashed " + TC.garden }}>
                   <span style={{ fontSize: 12, color: "#C9D6B8", fontWeight: 700 }}>{t("total")}</span>
                   <span className="rb-mono" style={{ fontSize: 18, color: TC.cream, fontWeight: 800 }}>Rs {rbMoney(buyTotal)}</span>
                 </div>
-                <button disabled={!buyOk} onClick={function () { if (!pStore) return; p.onAddPurchase(current.id, pBags, pRate, pDate, pMat, pStore); setPBags(""); setPRate(""); setPStore(""); }} style={bigBtn(buyOk, TC.garden)}>{t("buyMaterial")} {"\u2714"}</button>
+                <button disabled={!buyOk} onClick={function () { if (!pStore) return; p.onAddPurchase(current.id, pBags, pRate, pDate, pMat, pStore, pKiraya); setPBags(""); setPRate(""); setPStore(""); setPKiraya(""); }} style={bigBtn(buyOk, TC.garden)}>{t("buyMaterial")} {"\u2714"}</button>
               </div>
 
               <div style={card(TC.stamp)}>
@@ -1479,7 +1482,7 @@ function SupplierModal(p) {
                       {buy ? <span style={{ fontSize: 10, fontWeight: 700, color: TC.ink, background: "#E9D9AE", padding: "2px 8px", borderRadius: 10 }}>{stName}</span> : null}
                     </div>
                     <div style={{ fontSize: 13, fontWeight: 700, color: TC.ink, marginTop: 4 }}>{buy ? ((r.src && r.src.materialName) || t("buyMaterial")) : ((r.src && (r.src.note || r.src.desc || r.src.description)) || t("payToSupplier"))}</div>
-                    <div className="rb-mono" style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}>{rbDate(r.date)}{buy ? " \u00b7 " + r.bags + " " + (r.unit || "") + (Number(r.rate) ? " \u00d7 " + rbMoney(r.rate) : "") : ""}</div>
+                    <div className="rb-mono" style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}>{rbDate(r.date)}{buy ? " \u00b7 " + r.bags + " " + (r.unit || "") + (Number(r.rate) ? " \u00d7 " + rbMoney(r.rate) : "") + (Number(r.src && r.src.kiraya) > 0 ? " + Kiraya " + rbMoney(r.src.kiraya) : "") : ""}</div>
                   </div>
                   <div style={{ textAlign: "right", flexShrink: 0 }}>
                     <span className="rb-mono" style={{ fontSize: 15, fontWeight: 800, color: buy ? TC.ink : TC.stamp, whiteSpace: "nowrap" }}>{buy ? "" : "-"}Rs {rbMoney(r.amount)}</span>
@@ -5003,7 +5006,7 @@ var rbSupRow = { background: "#1F1C16", borderRadius: 7, padding: "8px 10px", ma
 
 /* ---------- Super Admin: kisi bhi entry ke saath chhote Edit / Delete buttons ----------
    <RbSupFix coll="expenses" item={x} />  ya nested ke liye onSave / onDel khud dein */
-var RB_FIX_FIELDS = [["date", "Date", "date"], ["amount", "Raqam (Rs)", "num"], ["discount", "Discount (Rs)", "num"], ["detail", "Tafseel", "text"], ["name", "Naam", "text"], ["customerName", "Customer", "text"], ["mobile", "Mobile", "text"], ["note", "Note", "text"], ["qty", "Tadaad", "num"], ["bags", "Bags", "num"], ["cementBags", "Cement (bags)", "num"], ["rate", "Rate", "num"], ["totalBill", "Bill raqam", "num"]];
+var RB_FIX_FIELDS = [["date", "Date", "date"], ["amount", "Raqam (Rs)", "num"], ["discount", "Discount (Rs)", "num"], ["detail", "Tafseel", "text"], ["name", "Naam", "text"], ["customerName", "Customer", "text"], ["mobile", "Mobile", "text"], ["note", "Note", "text"], ["qty", "Tadaad", "num"], ["bags", "Bags", "num"], ["cementBags", "Cement (bags)", "num"], ["rate", "Rate", "num"], ["kiraya", "Kiraya (Rs)", "num"], ["totalBill", "Bill raqam", "num"]];
 function RbSupFixModal(p) {
   var item = p.item;
   var fields = RB_FIX_FIELDS.filter(function (f) { return Object.prototype.hasOwnProperty.call(item, f[0]) && (item[f[0]] == null || typeof item[f[0]] !== "object"); });
@@ -5025,6 +5028,11 @@ function RbSupFixModal(p) {
       var f = fields[i], v = vals[f[0]];
       if (f[2] === "num") { var n = Number(v); if (v === "" || isNaN(n) || n < 0) { setErr(f[1] + ": sahi number likhein"); return; } out[f[0]] = n; }
       else out[f[0]] = v;
+    }
+    /* supplier maal kharid: tadaad / rate / kiraya badle aur raqam khud na badli ho to raqam dobara = tadaad x rate + kiraya */
+    if (Object.prototype.hasOwnProperty.call(item, "kiraya") && item.supplierId && Number(out.amount) === Number(item.amount)) {
+      var nq = Number(out.qty != null ? out.qty : item.qty) || 0, nr = Number(out.rate != null ? out.rate : item.rate) || 0, nk = Number(out.kiraya) || 0;
+      if (nq !== (Number(item.qty) || 0) || nr !== (Number(item.rate) || 0) || nk !== (Number(item.kiraya) || 0)) { out.amount = Math.round((nq * nr + nk) * 100) / 100; if (item.material === "cement" && out.bags != null) out.bags = nq; }
     }
     p.onSave(out);
   }
@@ -5245,7 +5253,7 @@ function rbSupplierLedgerRows(sup, tot) {
   var rows = [];
   var oa = Math.max(0, Number(sup.opening) || 0);
   if (oa) rows.push(sup.openingDir === "adv" ? { date: sup.openingDate || "", detail: "Purana advance (hum ne diya hua)", b: oa } : { date: sup.openingDate || "", detail: "Purana baqi", a: oa });
-  (tot.purchases || []).forEach(function (x) { rows.push({ date: x.date, detail: (x.store === "rangpur" ? "Rangpur: " : "Himmat: ") + (x.materialName || "Maal") + " " + rbQtyOf(x) + " " + (x.unit || "") + (Number(x.rate) ? " x " + rbMoney(x.rate) + " = " + rbMoney(x.amount) : ""), a: Number(x.amount) || 0 }); });
+  (tot.purchases || []).forEach(function (x) { rows.push({ date: x.date, detail: (x.store === "rangpur" ? "Rangpur: " : "Himmat: ") + (x.materialName || "Maal") + " " + rbQtyOf(x) + " " + (x.unit || "") + (Number(x.rate) ? " x " + rbMoney(x.rate) : "") + (Number(x.kiraya) > 0 ? " + Kiraya " + rbMoney(x.kiraya) : "") + (Number(x.rate) || Number(x.kiraya) > 0 ? " = " + rbMoney(x.amount) : ""), a: Number(x.amount) || 0 }); });
   (tot.payments || []).forEach(function (x) { rows.push({ date: x.date, detail: "Payment di" + (x.note ? " - " + x.note : "") + (x.byName ? " (" + x.byName + ")" : ""), b: Number(x.amount) || 0 }); });
   return rbLedgerSort(rows);
 }
