@@ -244,6 +244,14 @@ var RB_SESSION_ROLE_KEY = "rb2-session-role";
 /* gate pass number: agar pehla gate pass sirf bill ka extra garder / slab ho (bill bante hi khud bana) to woh "Extra" kehlata hai,
    aur chhat ka pehla asal gate pass bill number hi rehta hai (-2 nahi), agla -2, phir -3 */
 var rbGpXOnly = {};
+/* bill ya gate pass - sirf ek cheez print karo */
+function rbPrintOnly(which) {
+  var b = document.body; b.classList.remove("rb-pr-bill", "rb-pr-gp");
+  if (which) b.classList.add("rb-pr-" + which);
+  var done = function () { b.classList.remove("rb-pr-bill", "rb-pr-gp"); window.removeEventListener("afterprint", done); };
+  window.addEventListener("afterprint", done);
+  setTimeout(function () { window.print(); }, 50);
+}
 function rbGpNo(g, fallback) {
   var sr = String((g && g.serial) || fallback || ""), n = (g && Number(g.trip)) || 1;
   if (g && g.saleId && rbGpXOnly[g.saleId]) { if (n === 1) return sr + " Extra"; n -= 1; }
@@ -782,7 +790,8 @@ function FontLoader() {
     + "#rb-root button{box-shadow:none}"
     + "#rb-root .rb-nav::-webkit-scrollbar{display:none}"
     + "@media print{body *{visibility:hidden}.print-area,.print-area *{visibility:visible}"
-    + ".print-area{position:absolute;top:0;left:0;width:100%}.no-print{display:none!important}}";
+    + ".print-area{position:absolute;top:0;left:0;width:100%}.no-print{display:none!important}"
+    + "body.rb-pr-bill .rb-sec-gp,body.rb-pr-gp .rb-sec-bill{display:none!important}}";
   return <style>{css}</style>;
 }
 

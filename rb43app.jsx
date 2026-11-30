@@ -125,7 +125,7 @@ function BillModal(p) {
           <button onClick={onClose} style={{ background: "none", border: "none", color: TC.cream, display: "flex", alignItems: "center", gap: 5, cursor: "pointer", fontSize: 13 }}>
             <Ico name="arrowleft" size={16} /> {t("back")}
           </button>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
             {(canEdit && p.onReturn) ? (
               <button onClick={function () { p.onReturn(sale); }} style={{ background: "transparent", border: "1.5px solid " + TC.stamp, color: TC.stamp, padding: "6px 12px", borderRadius: 7, display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12.5, fontWeight: 600 }}>
                 {t("returnLabel")}
@@ -141,9 +141,14 @@ function BillModal(p) {
                 <Ico name="pencil" size={13} /> {t("edit")}{userOnce ? " (sirf 1 dafa)" : ""}
               </button>
             ) : null}
-            <button onClick={function () { window.print(); }} style={{ background: TC.stamp, border: "none", color: TC.cream, padding: "7px 14px", borderRadius: 7, display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12.5, fontWeight: 600 }}>
-              <Ico name="printer" size={14} /> {t("print")}
+            <button onClick={function () { rbPrintOnly("bill"); }} style={{ background: TC.stamp, border: "none", color: TC.cream, padding: "7px 14px", borderRadius: 7, display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12.5, fontWeight: 600 }}>
+              <Ico name="printer" size={14} /> Bill print
             </button>
+            {gatePassEntry ? (
+                        <button onClick={function () { rbPrintOnly("gp"); }} style={{ background: TC.slab, border: "none", color: TC.cream, padding: "7px 14px", borderRadius: 7, display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12.5, fontWeight: 600 }}>
+              <Ico name="printer" size={14} /> Gate pass print
+            </button>
+            ) : null}
           </div>
         </div>
 
@@ -184,7 +189,7 @@ function BillModal(p) {
         </button>
 
         <div className="print-area">
-        <div ref={shotRef} style={{
+        <div ref={shotRef} className="rb-sec-bill" style={{
           background: TC.paper, borderRadius: 10, padding: 20, position: "relative", overflow: "hidden",
           backgroundImage: "repeating-linear-gradient(45deg, " + TC.paperDark + " 0, " + TC.paperDark + " 1px, transparent 1px, transparent 14px)"
         }}>
@@ -280,7 +285,7 @@ function BillModal(p) {
         ) : null}
 
         {(sale.payments && sale.payments.length > 0) ? (
-          <div style={{ background: TC.paper, borderRadius: 10, padding: 16, position: "relative", marginTop: 8 }}>
+          <div className="rb-sec-bill" style={{ background: TC.paper, borderRadius: 10, padding: 16, position: "relative", marginTop: 8 }}>
             {sale.payments.map(function (pay, i) {
               return (
                 <div key={pay.id || i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 4px", borderBottom: i < sale.payments.length - 1 ? "1px dashed " + TC.paperLine : "none" }}>
@@ -301,7 +306,7 @@ function BillModal(p) {
         ) : null}
 
         {gatePassEntry ? (
-          <div style={{ background: TC.paper, borderRadius: 10, padding: 20, position: "relative", marginTop: 8 }}>
+          <div className="rb-sec-gp" style={{ background: TC.paper, borderRadius: 10, padding: 20, position: "relative", marginTop: 8 }}>
             <div style={{ textAlign: "center", marginBottom: 14, borderBottom: "2px solid " + TC.ink, paddingBottom: 10 }}>
               <div className="rb-display" style={{ fontSize: 22, fontWeight: 700, color: TC.ink }}>{t("appName")}</div>
               <div style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}>{t("gatePassTitle")}</div>
