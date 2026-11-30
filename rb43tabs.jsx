@@ -2959,7 +2959,7 @@ function StockTab(p) {
             <button key={cc} onClick={function () { setCat(cc); }} style={{ textAlign: "start", padding: "14px 14px 12px", borderRadius: 18, cursor: "pointer", border: "2.5px solid " + (on ? "#F2C46B" : "transparent"), background: "linear-gradient(140deg, " + cl + " 0%, " + dk + " 100%)", color: TC.cream, boxShadow: on ? "0 8px 20px rgba(0,0,0,0.35)" : "0 4px 12px rgba(0,0,0,0.25)", opacity: on ? 1 : 0.82, position: "relative", overflow: "hidden" }}>
               <span style={{ position: "absolute", right: -18, top: -18, width: 80, height: 80, borderRadius: "50%", background: "rgba(255,255,255,0.08)" }} />
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", opacity: 0.9 }}>{t(cc)} · {t("remaining")}</span>
+                <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", opacity: 0.9 }}>{t(cc)} · Maujood</span>
                 {on ? <span style={{ width: 20, height: 20, borderRadius: "50%", background: "#F2C46B", color: TC.ink, display: "flex", alignItems: "center", justifyContent: "center" }}><Ico name="check" size={12} /></span> : null}
               </div>
               <div className="rb-mono" style={{ fontSize: 32, fontWeight: 800, lineHeight: 1.1, margin: "6px 0 4px", color: tot.remaining < 0 ? "#FFB4A8" : TC.cream }}>{tot.remaining}<span style={{ fontSize: 12, fontWeight: 700, opacity: 0.8, marginLeft: 4 }}>nagg</span></div>
