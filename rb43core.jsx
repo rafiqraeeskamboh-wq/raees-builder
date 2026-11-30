@@ -241,7 +241,14 @@ function rbSwitchStore(st) { try { localStorage.setItem("raees-store", st); } ca
    browser tab / installed app is closed, so every fresh open re-asks for a PIN */
 var RB_SESSION_ROLE_KEY = "rb2-session-role";
 /* aik bill ke kai gate pass (trolley / chakkar): 2nd = #serial-2 */
-function rbGpNo(g, fallback) { var sr = (g && g.serial) || fallback || ""; return String(sr) + (g && Number(g.trip) > 1 ? "-" + g.trip : ""); }
+/* gate pass number: agar pehla gate pass sirf bill ka extra garder / slab ho (bill bante hi khud bana) to woh "Extra" kehlata hai,
+   aur chhat ka pehla asal gate pass bill number hi rehta hai (-2 nahi), agla -2, phir -3 */
+var rbGpXOnly = {};
+function rbGpNo(g, fallback) {
+  var sr = String((g && g.serial) || fallback || ""), n = (g && Number(g.trip)) || 1;
+  if (g && g.saleId && rbGpXOnly[g.saleId]) { if (n === 1) return sr + " Extra"; n -= 1; }
+  return sr + (n > 1 ? "-" + n : "");
+}
 function rbGpsFor(gatePasses, saleId) { return (gatePasses || []).filter(function (g) { return g && g.saleId === saleId; }).sort(function (a, b) { return (Number(a.trip) || 1) - (Number(b.trip) || 1); }); }
 function rbGpCombined(list) { if (!list || !list.length) return null; var items = []; var ver = true; list.forEach(function (g) { items = items.concat(g.items || []); if (!g.verified) ver = false; }); return Object.assign({}, list[0], { items: items, verified: ver, date: list[list.length - 1].date }); }
 /* bill ka kitna garder / slab abhi gate pass se nahi gaya */

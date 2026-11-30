@@ -946,7 +946,7 @@ function saleItemsToGateItems(sale) { return (sale.items || []).filter(function 
     p.onCreate(items);
   }
   var small = Object.assign({}, rbInput(), { fontSize: 15, marginBottom: 0, padding: "8px 8px", textAlign: "center", width: 80 });
-  var title = (p.isEdit ? t("edit") : t("makeGatePass")) + (p.extraTrip ? " #" + sale.serial + "-" + p.extraTrip : "") + " — " + sale.customerName;
+  var title = (p.isEdit ? t("edit") : t("makeGatePass")) + (p.extraTrip ? " #" + rbGpNo({ serial: sale.serial, saleId: sale.id, trip: p.extraTrip }) : "") + " — " + sale.customerName;
   return (
     <ModalShell noBackdropClose onClose={function () { if ((totalPieces - autoExtras.reduce(function (n, it) { return n + (Number(it.qty) || 0); }, 0)) > 0 && !window.confirm("Gate pass abhi save nahi hua. Band karna hai?\n(Jo likha hai wo mehfooz rahega - dobara kholne par wapas aa jayega)")) return; p.onClose(); }} title={title}>
       {autoExtras.length ? (
@@ -1166,6 +1166,18 @@ function RaeesBuilderApp() {
   var sa = React.useState(function () { return rbGet("sales", []); }), sales = sa[0], setSales = sa[1];
   var ns = React.useState(function () { return rbGet("next-serial", 1); }), nextSerial = ns[0], setNextSerial = ns[1];
   var gpS = React.useState(function () { return rbGet("gate-passes", []); }), gatePasses = gpS[0], setGatePasses = gpS[1];
+  /* kis bill ka pehla gate pass sirf extra garder / slab wala hai (numbering ke liye) */
+  (function () {
+    var byId = {}, m = {};
+    (sales || []).forEach(function (s) { if (s && s.id) byId[s.id] = s; });
+    (gatePasses || []).forEach(function (g) {
+      if (!g || Number(g.trip) > 1) return; var s = byId[g.saleId]; if (!s) return;
+      if (!(s.items || []).some(function (c) { return c.category === "custom"; })) return;
+      var its = rbGpInferExtra(s, g.items); if (!its.length) return;
+      if (its.every(function (it) { return (it.category === "garden" || it.category === "slab") && (it.extra || /^extra/i.test(String(it.desc || ""))); })) m[g.saleId] = true;
+    });
+    rbGpXOnly = m;
+  })();
   var eaS = React.useState(function () { return rbGet("edit-alerts", []); }), editAlerts = eaS[0], setEditAlerts = eaS[1];
   var wl = React.useState(function () { return rbGet("wastage-log", []); }), wastageLog = wl[0], setWastageLog = wl[1];
   var cl = React.useState(function () { return rbGet("conversion-log", []); }), conversionLog = cl[0], setConversionLog = cl[1];
