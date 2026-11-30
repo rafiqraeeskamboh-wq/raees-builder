@@ -1,22 +1,69 @@
 /* Raees Builders App v2 - bill / gate pass / receipt modals + app shell */
 
-/* gate pass ke neeche: garder ka total, slab ka total aur kul total (nagg) */
-function RbGpTotals(p) {
-  var g = 0, sl = 0;
-  (p.items || []).forEach(function (it) { var q = Number(it.qty) || 0; if (it.category === "garden") g += q; else if (it.category === "slab") sl += q; });
-  if (!g && !sl) return null;
-  var row = function (label, v, big) { return (
-    <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 4px", fontSize: big ? 13 : 12, fontWeight: big ? 800 : 700, color: TC.ink, borderTop: big ? "1.5px solid " + TC.ink : "none" }}>
-      <span style={{ fontFamily: "Inter, sans-serif" }}>{label}</span><span className="rb-mono">{v} nagg</span>
-    </div>
+/* purane pemaish bill: pehle gate pass mein bill ka extra garder / slab "Extra" nishaan ke baghair ho to bill se pehchaan lo */
+function rbGpInferExtra(sale, items) {
+  items = items || [];
+  if (!sale || !(sale.items || []).some(function (c) { return c.category === "custom"; })) return items;
+  var isGS = function (it) { return it.category === "garden" || it.category === "slab"; };
+  if (items.some(function (it) { return isGS(it) && (it.extra || /^extra/i.test(String(it.desc || ""))); })) return items;
+  var want = {};
+  sale.items.forEach(function (it) { if (isGS(it)) { var k = it.category + "|" + it.variant; want[k] = (want[k] || 0) + (Number(it.qty) || 0); } });
+  var out = [];
+  items.forEach(function (it) {
+    if (!isGS(it)) { out.push(it); return; }
+    var k = it.category + "|" + it.variant, q = Number(it.qty) || 0, take = Math.min(want[k] || 0, q);
+    if (take <= 0) { out.push(it); return; }
+    want[k] -= take;
+    out.push(Object.assign({}, it, { qty: take, extra: true, desc: "Extra " + String(it.desc || "").replace(/^extra\s+/i, "") }));
+    if (q - take > 0) out.push(Object.assign({}, it, { id: (it.id || "") + "-c", qty: q - take }));
+  });
+  return out;
+}
+
+/* gate pass rows: pehle garder (neeche Garder total, extra ke zikr ke sath), phir slab (neeche Slab total), aakhir mein Kul total */
+function rbGpRows(days) {
+  var sr = 0, rows = [], tot = { garden: { x: 0, c: 0 }, slab: { x: 0, c: 0 } };
+  var isX = function (it) { return !!it.extra || /^extra/i.test(String(it.desc || "")); };
+  var totRow = function (key, label, v, sub, big) { return (
+    <tr key={key} style={{ borderTop: "1.5px solid " + TC.ink, borderBottom: big ? "none" : "1.5px solid " + TC.ink }}>
+      <td colSpan={2} style={{ padding: "6px 4px", fontFamily: "Inter, sans-serif", fontWeight: 800, fontSize: big ? 13 : 12, color: TC.ink }}>
+        {label}{sub ? <span style={{ fontWeight: 600, fontSize: 11, color: TC.inkSoft }}>{" (" + sub + ")"}</span> : null}
+      </td>
+      <td style={{ padding: "6px 4px", fontWeight: 800, fontSize: big ? 13 : 12, color: TC.ink, whiteSpace: "nowrap" }}>{v} nagg</td>
+    </tr>
   ); };
-  return (
-    <div style={{ marginTop: 8, borderTop: "1.5px solid " + TC.ink, paddingTop: 4 }}>
-      {row("Garder total", g)}
-      {row("Slab total", sl)}
-      {row("Kul total", g + sl, true)}
-    </div>
-  );
+  ["garden", "slab", "other"].forEach(function (cat) {
+    var any = false;
+    days.forEach(function (d, di) {
+      var its = (d.items || []).filter(function (it) { return cat === "other" ? (it.category !== "garden" && it.category !== "slab") : it.category === cat; });
+      if (!its.length) return;
+      if (di > 0) rows.push(
+        <tr key={"d" + cat + di} style={{ borderBottom: "1px solid " + TC.ink, borderTop: "1.5px solid " + TC.ink }}>
+          <td colSpan={3} style={{ padding: "7px 4px", fontFamily: "Inter, sans-serif", fontWeight: 700, color: TC.slab }}>{rbDate(d.date)}{d.nos && d.nos.length ? " · #" + d.nos.join(", #") : ""}</td>
+        </tr>
+      );
+      rbGpGroup(its).forEach(function (it, i) {
+        sr++;
+        rows.push(
+          <tr key={(it.id || i) + "-" + cat + di} style={{ borderBottom: "1px dashed " + TC.paperLine }}>
+            <td style={{ padding: "7px 4px" }}>{sr}</td>
+            <td style={{ padding: "7px 4px", fontFamily: "Inter, sans-serif", fontWeight: it.extra ? 700 : 400 }}>{it.desc || "—"}</td>
+            <td style={{ padding: "7px 4px", fontWeight: 700 }}>{it.qtyText}</td>
+          </tr>
+        );
+      });
+      if (cat !== "other") its.forEach(function (it) { tot[cat][isX(it) ? "x" : "c"] += Number(it.qty) || 0; });
+      any = true;
+    });
+    if (any && cat !== "other") {
+      var t = tot[cat], all = t.x + t.c;
+      var sub = t.x ? ("Extra " + t.x + (t.c ? " + Chhat " + t.c : "")) : "";
+      rows.push(totRow("t" + cat, cat === "garden" ? "Garder total" : "Slab total", all, sub));
+    }
+  });
+  var g = tot.garden.x + tot.garden.c, sl = tot.slab.x + tot.slab.c;
+  if (g || sl) rows.push(totRow("tkul", "Kul total", g + sl, "", true));
+  return rows;
 }
 
 function BillModal(p) {
@@ -24,7 +71,7 @@ function BillModal(p) {
   var showToast = p.showToast || function () {};
   var t = p.t, role = p.role, permissions = p.permissions, sale = p.sale, onClose = p.onClose, onEdit = p.onEdit, onViewGatePass = p.onViewGatePass, gatePassEntry = p.gatePassEntry;
   /* gate pass tareekh-wise: ek hi din ke chakkar ikathe, alag din alag */
-  var gpDays = []; (p.gatePassList || []).forEach(function (g, gi) { var d = (gi === 0 ? (g.date || sale.date) : g.date) || sale.date; var last = gpDays[gpDays.length - 1]; if (last && last.date === d) { last.items = last.items.concat(g.items || []); if (gi > 0) last.nos.push(rbGpNo(g, sale.serial)); } else gpDays.push({ date: d, items: (g.items || []).slice(), nos: gi > 0 ? [rbGpNo(g, sale.serial)] : [] }); });
+  var gpDays = []; (p.gatePassList || []).forEach(function (g, gi) { var d = (gi === 0 ? (g.date || sale.date) : g.date) || sale.date; var gItems = gi === 0 ? rbGpInferExtra(sale, g.items) : (g.items || []); var last = gpDays[gpDays.length - 1]; if (last && last.date === d) { last.items = last.items.concat(gItems); if (gi > 0) last.nos.push(rbGpNo(g, sale.serial)); } else gpDays.push({ date: d, items: gItems.slice(), nos: gi > 0 ? [rbGpNo(g, sale.serial)] : [] }); });
   var shotRef = React.useRef(null);
   var isPaid = (sale.dues || 0) <= 0;
   var isCash = sale.type === "cash";
@@ -280,32 +327,9 @@ function BillModal(p) {
                 </tr>
               </thead>
               <tbody className="rb-mono">
-                {(function () {
-                  /* pehli tareekh ka maal upar; baad ki tareekh (jaise bill edit se nayi extra slab) neeche alag apni date ke sath */
-                  var days = gpDays.length ? gpDays : [{ date: gatePassEntry.date, items: gatePassEntry.items, nos: [] }];
-                  var sr = 0, rows = [];
-                  days.forEach(function (d, di) {
-                    if (di > 0) rows.push(
-                      <tr key={"d" + di} style={{ borderBottom: "1px solid " + TC.ink, borderTop: "1.5px solid " + TC.ink }}>
-                        <td colSpan={3} style={{ padding: "7px 4px", fontFamily: "Inter, sans-serif", fontWeight: 700, color: TC.slab }}>{rbDate(d.date)}{d.nos.length ? " · #" + d.nos.join(", #") : ""}</td>
-                      </tr>
-                    );
-                    rbGpGroup(d.items).forEach(function (it, i) {
-                      sr++;
-                      rows.push(
-                        <tr key={(it.id || i) + "-" + di} style={{ borderBottom: "1px dashed " + TC.paperLine }}>
-                          <td style={{ padding: "7px 4px" }}>{sr}</td>
-                          <td style={{ padding: "7px 4px", fontFamily: "Inter, sans-serif", fontWeight: it.extra ? 700 : 400 }}>{it.desc || "—"}</td>
-                          <td style={{ padding: "7px 4px", fontWeight: 700 }}>{it.qtyText}</td>
-                        </tr>
-                      );
-                    });
-                  });
-                  return rows;
-                })()}
+                {rbGpRows(gpDays.length ? gpDays : [{ date: gatePassEntry.date, items: rbGpInferExtra(sale, gatePassEntry.items), nos: [] }])}
               </tbody>
             </table>
-            <RbGpTotals items={gatePassEntry.items} />
             <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 40 }}>
               <div style={{ textAlign: "center" }}>
                 <div style={{ fontSize: 10.5, color: TC.ink, fontWeight: 700, marginBottom: 3 }}>{t("preparedBy")}: {gatePassEntry.createdBy ? rbMadeBy(t, gatePassEntry.createdBy, gatePassEntry.createdByName) : rbMadeBy(t, sale.createdBy, sale.createdByName)}</div>
@@ -441,7 +465,8 @@ function GatePassBuilderModal(p) {
 function GatePassModal(p) {
   rbUseBack(true, p.onClose);
   var showToast = p.showToast || function () {};
-  var t = p.t, role = p.role, permissions = p.permissions, sale = p.sale, items = p.items, onClose = p.onClose, onEdit = p.onEdit;
+  var t = p.t, role = p.role, permissions = p.permissions, sale = p.sale, onClose = p.onClose, onEdit = p.onEdit;
+  var items = (p.entry && Number(p.entry.trip) > 1) ? (p.items || []) : rbGpInferExtra(sale, p.items);
   var shotRef = React.useRef(null);
   var canEdit = hasPerm(role, permissions, "gatePass") && !!onEdit;
   var lines = items.map(function (it, i) { return (i + 1) + ". " + (it.desc || "—") + " — " + t("qty") + ": " + it.qty; }).join(NL);
@@ -519,18 +544,9 @@ function GatePassModal(p) {
               </tr>
             </thead>
             <tbody className="rb-mono">
-              {rbGpGroup(items).map(function (it, i) {
-                return (
-                  <tr key={it.id || i} style={{ borderBottom: "1px dashed " + TC.paperLine }}>
-                    <td style={{ padding: "7px 4px" }}>{i + 1}</td>
-                    <td style={{ padding: "7px 4px", fontFamily: "Inter, sans-serif", fontWeight: it.extra ? 700 : 400 }}>{it.desc || "—"}</td>
-                    <td style={{ padding: "7px 4px", fontWeight: 700 }}>{it.qtyText}</td>
-                  </tr>
-                );
-              })}
+              {rbGpRows([{ date: (p.entry && p.entry.date) || sale.date, items: items, nos: [] }])}
             </tbody>
           </table>
-          <RbGpTotals items={items} />
           {(function () {
             if (!sale || sale.type === "cash" || !sale.items || items.some(function (it) { return it.extra; })) return null;
             var ex = sale.items.filter(function (it) { return (it.category === "garden" || it.category === "slab") && Number(it.qty) > 0; });
