@@ -72,7 +72,7 @@ function BillModal(p) {
   var t = p.t, role = p.role, permissions = p.permissions, sale = p.sale, onClose = p.onClose, onEdit = p.onEdit, onViewGatePass = p.onViewGatePass, gatePassEntry = p.gatePassEntry;
   /* gate pass tareekh-wise: ek hi din ke chakkar ikathe, alag din alag */
   var gpDays = []; (p.gatePassList || []).forEach(function (g, gi) { var d = (gi === 0 ? (g.date || sale.date) : g.date) || sale.date; var gItems = gi === 0 ? rbGpInferExtra(sale, g.items) : (g.items || []); var last = gpDays[gpDays.length - 1]; if (last && last.date === d) { last.items = last.items.concat(gItems); if (gi > 0) last.nos.push(rbGpNo(g, sale.serial)); } else gpDays.push({ date: d, items: gItems.slice(), nos: gi > 0 ? [rbGpNo(g, sale.serial)] : [] }); });
-  var shotRef = React.useRef(null);
+  var shotRef = React.useRef(null), gpRef = React.useRef(null);
   var isPaid = (sale.dues || 0) <= 0;
   var isCash = sale.type === "cash";
   /* pemaish bill mein room / kitchen hon to garder / slab "Extra" - warna slab / garder ka apna naam */
@@ -141,11 +141,11 @@ function BillModal(p) {
                 <Ico name="pencil" size={13} /> {t("edit")}{userOnce ? " (sirf 1 dafa)" : ""}
               </button>
             ) : null}
-            <button onClick={function () { rbPrintOnly("bill"); }} style={{ background: TC.stamp, border: "none", color: TC.cream, padding: "7px 14px", borderRadius: 7, display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12.5, fontWeight: 600 }}>
+            <button onClick={function () { rbPrintNode(shotRef.current); }} style={{ background: TC.stamp, border: "none", color: TC.cream, padding: "7px 14px", borderRadius: 7, display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12.5, fontWeight: 600 }}>
               <Ico name="printer" size={14} /> Bill print
             </button>
             {gatePassEntry ? (
-                        <button onClick={function () { rbPrintOnly("gp"); }} style={{ background: TC.slab, border: "none", color: TC.cream, padding: "7px 14px", borderRadius: 7, display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12.5, fontWeight: 600 }}>
+                        <button onClick={function () { rbPrintNode(gpRef.current); }} style={{ background: TC.slab, border: "none", color: TC.cream, padding: "7px 14px", borderRadius: 7, display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12.5, fontWeight: 600 }}>
               <Ico name="printer" size={14} /> Gate pass print
             </button>
             ) : null}
@@ -306,7 +306,7 @@ function BillModal(p) {
         ) : null}
 
         {gatePassEntry ? (
-          <div className="rb-sec-gp" style={{ background: TC.paper, borderRadius: 10, padding: 20, position: "relative", marginTop: 8 }}>
+          <div ref={gpRef} className="rb-sec-gp" style={{ background: TC.paper, borderRadius: 10, padding: 20, position: "relative", marginTop: 8 }}>
             <div style={{ textAlign: "center", marginBottom: 14, borderBottom: "2px solid " + TC.ink, paddingBottom: 10 }}>
               <div className="rb-display" style={{ fontSize: 22, fontWeight: 700, color: TC.ink }}>{t("appName")}</div>
               <div style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}>{t("gatePassTitle")}</div>
@@ -490,7 +490,7 @@ function GatePassModal(p) {
                 <Ico name="pencil" size={13} /> {t("edit")}
               </button>
             ) : null}
-            <button onClick={function () { window.print(); }} style={{ background: TC.slab, border: "none", color: TC.cream, padding: "7px 14px", borderRadius: 7, display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12.5, fontWeight: 600 }}>
+            <button onClick={function () { rbPrintNode(shotRef.current); }} style={{ background: TC.slab, border: "none", color: TC.cream, padding: "7px 14px", borderRadius: 7, display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12.5, fontWeight: 600 }}>
               <Ico name="printer" size={14} /> {t("print")}
             </button>
           </div>

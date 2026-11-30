@@ -244,13 +244,18 @@ var RB_SESSION_ROLE_KEY = "rb2-session-role";
 /* gate pass number: agar pehla gate pass sirf bill ka extra garder / slab ho (bill bante hi khud bana) to woh "Extra" kehlata hai,
    aur chhat ka pehla asal gate pass bill number hi rehta hai (-2 nahi), agla -2, phir -3 */
 var rbGpXOnly = {};
-/* bill ya gate pass - sirf ek cheez print karo */
-function rbPrintOnly(which) {
-  var b = document.body; b.classList.remove("rb-pr-bill", "rb-pr-gp");
-  if (which) b.classList.add("rb-pr-" + which);
-  var done = function () { b.classList.remove("rb-pr-bill", "rb-pr-gp"); window.removeEventListener("afterprint", done); };
+/* bill ya gate pass - sirf wahi kaghaz print karo (signature tak), poori chaurai mein, baqi page / khali safhe nahi */
+function rbPrintNode(node) {
+  if (!node) { window.print(); return; }
+  var old = document.getElementById("rb-print-root"); if (old && old.parentNode) old.parentNode.removeChild(old);
+  var box = document.createElement("div"); box.id = "rb-print-root";
+  var c = node.cloneNode(true);
+  Array.prototype.forEach.call(c.querySelectorAll(".no-print"), function (e) { if (e.parentNode) e.parentNode.removeChild(e); });
+  c.style.maxWidth = "none"; c.style.width = "100%"; c.style.boxSizing = "border-box"; c.style.margin = "0"; c.style.borderRadius = "0"; c.style.boxShadow = "none";
+  box.appendChild(c); document.body.appendChild(box); document.body.classList.add("rb-pr-on");
+  var done = function () { document.body.classList.remove("rb-pr-on"); var bx = document.getElementById("rb-print-root"); if (bx && bx.parentNode) bx.parentNode.removeChild(bx); window.removeEventListener("afterprint", done); };
   window.addEventListener("afterprint", done);
-  setTimeout(function () { window.print(); }, 50);
+  setTimeout(function () { window.print(); }, 60);
 }
 function rbGpNo(g, fallback) {
   var sr = String((g && g.serial) || fallback || ""), n = (g && Number(g.trip)) || 1;
@@ -791,7 +796,11 @@ function FontLoader() {
     + "#rb-root .rb-nav::-webkit-scrollbar{display:none}"
     + "@media print{body *{visibility:hidden}.print-area,.print-area *{visibility:visible}"
     + ".print-area{position:absolute;top:0;left:0;width:100%}.no-print{display:none!important}"
-    + "body.rb-pr-bill .rb-sec-gp,body.rb-pr-gp .rb-sec-bill{display:none!important}}";
+    + "body.rb-pr-on>*:not(#rb-print-root){display:none!important}"
+    + "body.rb-pr-on #rb-print-root{display:block!important;width:100%}"
+    + "body.rb-pr-on #rb-print-root,body.rb-pr-on #rb-print-root *{visibility:visible!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}"
+    + "@page{margin:8mm}}"
+    + "#rb-print-root{display:none;font-family:'Inter',sans-serif;color:#1F1B14}#rb-print-root *{box-sizing:border-box}";
   return <style>{css}</style>;
 }
 
