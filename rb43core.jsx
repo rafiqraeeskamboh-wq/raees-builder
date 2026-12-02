@@ -205,7 +205,8 @@ var rbSS = (function () {
 var RB_SUPER_NAME = "Rafiq Raees";
 function rbSessionName() { try { var n = rbSS.getItem("rb2-session-name") || ""; if (!n && rbSS.getItem("rb2-session-super") === "1") n = RB_SUPER_NAME; return n; } catch (e) { return ""; } }
 function rbIsSuper() { try { return rbSS.getItem("rb2-session-super") === "1"; } catch (e) { return false; } }
-function rbCanSwitchStore(role) { return role === "admin" && (rbIsSuper() || !rbGet("security", {}).superPin); }
+/* har Admin (aur Super Admin) Himmat aur Rangpur dono store khol sakta hai; User sirf apna store */
+function rbCanSwitchStore(role) { return role === "admin"; }
 /* fingerprint / face login - sirf isi phone par (cloud par nahi jata) */
 var RB_BIO_KEY = "raees-bio";
 function rbBioSupported() { try { return !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext); } catch (e) { return false; } }
