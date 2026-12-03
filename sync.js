@@ -1,6 +1,6 @@
 /* sync.js - Raees Builders
-   Aik hi login (Firebase). Dono phone hamesha aik hi data dekhte hain.
-   Purana PIN wala lock.js ab load nahi hota. */
+   Mehfooz login (Firebase): har mobile par sirf aik dafa app ka password, phir hamesha login rehta hai.
+   Password code mein kabhi nahi likha jata. Cloud ka data sirf isi login se khulta hai (Firestore rules). */
 (function () {
   "use strict";
 
@@ -17,6 +17,8 @@
   };
 
   var SDK = "https://www.gstatic.com/firebasejs/10.12.5/";
+  /* app ka login (sirf naam - password har mobile par aik dafa haath se) */
+  var APP_EMAIL = "mehfooz@raeesbuilders.local";
 
   /* ye keys sirf isi phone ki hain - cloud pe nahi jatin */
   var SKIP = {
@@ -182,24 +184,30 @@
     };
   }
 
-  /* ---------- login screen ---------- */
-  function loginCard(auth) {
+  /* ---------- login screen (har mobile par sirf aik dafa) ---------- */
+  function loginCard(auth, why) {
     root.style.display = "none";
-    var w = card('<div style="margin:0 0 16px;opacity:.8;font-size:14px">Login karein</div>'
-      + '<input id="rbEm" type="email" autocomplete="username" placeholder="Email" style="' + IN + '">'
-      + '<input id="rbPw" type="password" autocomplete="current-password" placeholder="Password" style="' + IN + '">'
+    var n = pCount();
+    var w = card('<div style="margin:0 0 6px;font-size:15px;font-weight:700">Mehfooz login</div>'
+      + '<div style="margin:0 0 16px;opacity:.75;font-size:13px;line-height:1.5">' + (why || "Is mobile par aik dafa app ka password darj karein. Phir ye mobile login rahe ga.") + '</div>'
+      + (n ? '<div style="margin:0 0 12px;color:#ffd38a;font-size:12px">Is mobile par ' + n + ' entry pending hai - login ke baad khud cloud par chali jaye gi.</div>' : '')
+      + '<input id="rbPw" type="password" autocomplete="current-password" placeholder="App password" style="' + IN + '">'
       + '<button id="rbGo" style="' + B1 + '">Login</button>');
     var e = w.querySelector("#rbErr");
     var go = w.querySelector("#rbGo");
     go.onclick = function () {
+      var pw = w.querySelector("#rbPw").value;
       e.textContent = "";
+      if (!pw) { e.textContent = "Password darj karein"; return; }
       go.disabled = true;
-      auth.signInWithEmailAndPassword(w.querySelector("#rbEm").value.trim(), w.querySelector("#rbPw").value)
+      auth.signInWithEmailAndPassword(APP_EMAIL, pw)
         .catch(function (err) {
           go.disabled = false;
           var c = err.code || "";
-          if (c.indexOf("invalid-credential") > -1 || c.indexOf("wrong-password") > -1 || c.indexOf("user-not-found") > -1) {
-            e.textContent = "Email ya password ghalat hai";
+          if (c.indexOf("invalid-credential") > -1 || c.indexOf("wrong-password") > -1 || c.indexOf("user-not-found") > -1 || c.indexOf("invalid-login") > -1) {
+            e.textContent = "Password ghalat hai";
+          } else if (c.indexOf("too-many-requests") > -1) {
+            e.textContent = "Bohat dafa ghalat password - thori der baad koshish karein";
           } else if (c.indexOf("network") > -1) {
             e.textContent = "Internet nahi mil raha";
           } else {
@@ -208,7 +216,7 @@
         });
     };
     w.addEventListener("keydown", function (ev) { if (ev.key === "Enter") go.click(); });
-    w.querySelector("#rbEm").focus();
+    w.querySelector("#rbPw").focus();
   }
 
   /* ---------- data sync ---------- */
@@ -304,12 +312,21 @@
         if (changed) {
           /* pending cloud par bhej kar phir reload (zyada se zyada 5 second intezar) */
           Promise.race([fl, new Promise(function (ok) { setTimeout(ok, 5000); })]).then(function () { if (shownEarly) refresh(); else location.reload(); });
+        } else {
+          /* cloud ka taaza data mil gaya - ab app mehfooz kaam (jaise PIN ko khufiya banana) kar sakti hai */
+          setTimeout(function () { try { window.dispatchEvent(new Event("rb-cloud-ready")); } catch (x) {} }, 1500);
         }
         return;
       }
       if (changed) { Object.keys(pRead()).forEach(function (k) { push(k); }); refresh(); }
     }, function (err) {
-      note("Cloud error: " + (err.code || ""));
+      var c = (err && err.code) || "";
+      if (c.indexOf("permission-denied") > -1 || c.indexOf("unauthenticated") > -1) {
+        /* purana / ghalat login - data cloud par nahi khulta. Pending entry isi mobile par mehfooz rehti hai */
+        auth.signOut().then(function () { location.reload(); }, function () { location.reload(); });
+        return;
+      }
+      note("Cloud error: " + c);
       logoutBtn(auth);
       showApp();
     });
@@ -348,7 +365,13 @@
           begin(db, auth);
         } else {
           running = false;
-          auth.signInWithEmailAndPassword("raees@raees.local", "161064").catch(function () { loginCard(auth); });
+          if (!navigator.onLine && localStorage.getItem("rb2:security")) {
+            /* pehle se istemal wala mobile, internet nahi - app chalne do, entry pending rahe gi */
+            showApp(); pendingBadge(); note("Internet nahi - login internet aane par hoga. Entry pending rahe gi");
+            window.addEventListener("online", function () { location.reload(); });
+            return;
+          }
+          loginCard(auth);
         }
       });
     })

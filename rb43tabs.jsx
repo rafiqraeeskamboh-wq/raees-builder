@@ -3891,10 +3891,10 @@ function RbPeopleManager(p) {
     if (!name) { setMsg("Naam likhein"); return; }
     if (pin.length < 4) { setMsg("PIN kam az kam 4 hindson ka ho"); return; }
     var sec = p.security || {};
-    var used = all.some(function (x) { return x.pin === pin; }) || pin === sec.adminPin || pin === sec.userPin || pin === sec.superPin;
+    var used = all.some(function (x) { return rbPinEq(pin, x.pin); }) || rbPinEq(pin, sec.adminPin) || rbPinEq(pin, sec.userPin) || rbPinEq(pin, sec.superPin);
     if (used) { setMsg("Ye PIN pehle se kisi aur ka hai - alag PIN rakhein"); return; }
     var store = isSup ? st : RB_STORE;
-    p.onSave(all.concat([{ id: rbUid(), name: name, mobile: mob.trim(), store: store, role: role, pin: pin, createdBy: rbSessionName() || (rbIsSuper() ? "Super Admin" : "Admin"), createdAt: new Date().toISOString() }]));
+    p.onSave(all.concat([{ id: rbUid(), name: name, mobile: mob.trim(), store: store, role: role, pin: rbPinStore(pin), createdBy: rbSessionName() || (rbIsSuper() ? "Super Admin" : "Admin"), createdAt: new Date().toISOString() }]));
     setNm(""); setMob(""); setPin(""); setMsg(name + " (" + (role === "admin" ? "Admin" : "User") + " - " + stName(store) + ") save ho gaya");
   }
   function remove(x) { if (window.confirm(x.name + " ko hata dein?")) p.onSave(all.filter(function (y) { return y.id !== x.id; })); }
@@ -3904,9 +3904,9 @@ function RbPeopleManager(p) {
     if (!isSup) return;
     if (newPin.length < 4) { setMsg("PIN kam az kam 4 hindson ka ho"); return; }
     var sec = p.security || {};
-    var used = all.some(function (y) { return y.id !== x.id && y.pin === newPin; }) || newPin === sec.adminPin || newPin === sec.userPin || newPin === sec.superPin;
+    var used = all.some(function (y) { return y.id !== x.id && rbPinEq(newPin, y.pin); }) || rbPinEq(newPin, sec.adminPin) || rbPinEq(newPin, sec.userPin) || rbPinEq(newPin, sec.superPin);
     if (used) { setMsg("Ye PIN pehle se kisi aur ka hai - alag PIN rakhein"); return; }
-    p.onSave(all.map(function (y) { return y.id === x.id ? Object.assign({}, y, { pin: newPin, pinChangedAt: new Date().toISOString() }) : y; }));
+    p.onSave(all.map(function (y) { return y.id === x.id ? Object.assign({}, y, { pin: rbPinStore(newPin), pinChangedAt: new Date().toISOString() }) : y; }));
     setPinFor(""); setNewPin(""); setMsg(x.name + " ka PIN badal gaya");
   }
   var inp = { padding: "9px 10px", borderRadius: 8, border: "2px solid #3A362C", background: "transparent", color: TC.cream, fontSize: 13.5, minWidth: 0, boxSizing: "border-box" };
@@ -3955,7 +3955,7 @@ function RbPeopleManager(p) {
 function SuperPinSetter(p) {
   var s1 = React.useState(""), val = s1[0], setVal = s1[1];
   var hasPin = !!(p.security && p.security.superPin);
-  function save() { if (val.length < 4) return; if (p.security && (val === p.security.adminPin || val === p.security.userPin)) { window.alert("Super Admin PIN, Admin aur User PIN se alag rakhein"); return; } p.onSetPin(val); setVal(""); }
+  function save() { if (val.length < 4) return; if (p.security && (rbPinEq(val, p.security.adminPin) || rbPinEq(val, p.security.userPin))) { window.alert("Super Admin PIN, Admin aur User PIN se alag rakhein"); return; } p.onSetPin(val); setVal(""); }
   return (
     <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px dashed #3A362C" }}>
       <div style={{ fontSize: 11.5, color: TC.cream, fontWeight: 700, marginBottom: 4 }}>Super Admin PIN</div>
@@ -4733,13 +4733,13 @@ function RbSuperDataTools(p) {
   var bk = rbGetLocalBackup();
   function superPin() { return (rbGet("security", {}) || {}).superPin || ""; }
   function reset() { setStep(0); setPin1(""); setPin2(""); }
-  function next1() { if (!pin1 || pin1 !== superPin()) { setMsg("Galat PIN"); setPin1(""); return; } setMsg(""); setStep(2); }
+  function next1() { if (!pin1 || !rbPinEq(pin1, superPin())) { setMsg("Galat PIN"); setPin1(""); return; } setMsg(""); setStep(2); }
   var g = React.useState(RB_STORE), cst = g[0], setCst = g[1];
   var h = React.useState({}), sel = h[0], setSel = h[1];
   var picked = RB_CLEAR_PARTS.filter(function (x) { return sel[x[0]]; }).map(function (x) { return x[0]; });
   var allOn = picked.length === RB_CLEAR_PARTS.length;
   function doClear() {
-    if (!pin2 || pin2 !== superPin() || pin1 !== pin2) { setMsg("Doosri dafa PIN galat - data saaf nahi hua"); reset(); return; }
+    if (!pin2 || !rbPinEq(pin2, superPin()) || pin1 !== pin2) { setMsg("Doosri dafa PIN galat - data saaf nahi hua"); reset(); return; }
     if (!picked.length) { setMsg("Pehle chunein kya saaf karna hai"); reset(); return; }
     var backup = rbMakeBackupFor(cst);
     try { localStorage.setItem("raees-backup-" + cst, JSON.stringify(backup)); } catch (e) {}
@@ -4758,10 +4758,10 @@ function RbSuperDataTools(p) {
     setRestoring(true); setMsg("Data wapas aa raha hai... thora intezar karein");
     setTimeout(function () { location.reload(); }, 6000);
   }
-  function restoreLocal() { if (rpin !== superPin()) { setMsg("Galat PIN"); setRpin(""); return; } setRpin(""); restore(bk); }
+  function restoreLocal() { if (!rbPinEq(rpin, superPin())) { setMsg("Galat PIN"); setRpin(""); return; } setRpin(""); restore(bk); }
   function restoreFile(ev) {
     var file = ev.target.files && ev.target.files[0]; if (!file) return;
-    if (rpin !== superPin()) { setMsg("Pehle Super Admin PIN darj karein"); ev.target.value = ""; return; }
+    if (!rbPinEq(rpin, superPin())) { setMsg("Pehle Super Admin PIN darj karein"); ev.target.value = ""; return; }
     var rd = new FileReader();
     var pinNow = rpin;
     rd.onload = function () { var obj = null; try { obj = JSON.parse(rd.result); } catch (x) { setMsg("File sahi nahi"); return; } setRpin("");
@@ -4819,7 +4819,7 @@ function RbSuperDataTools(p) {
         <input type="password" inputMode="numeric" maxLength={6} value={rpin} onChange={function (ev) { setRpin(ev.target.value.replace(/\D/g, "")); }} placeholder="Super Admin PIN" style={Object.assign({}, inp, { fontSize: 14, letterSpacing: 2 })} />
         {bk ? <button disabled={restoring} onClick={restoreLocal} style={red}>Pichla backup wapas layein</button> : null}
         <label style={Object.assign({}, ghost, { display: "block", textAlign: "center", boxSizing: "border-box" })}>Backup file se wapas layein<input type="file" accept=".json,application/json" onChange={restoreFile} style={{ display: "none" }} /></label>
-        <button onClick={function () { if (rpin !== superPin()) { setMsg("Backup ke liye pehle upar Super Admin PIN darj karein"); return; } var pn = rpin; setRpin(""); setMsg("Mehfooz backup ban raha hai..."); rbDownloadSafeBackup(pn, setMsg); }} style={Object.assign({}, red, { background: TC.success, marginTop: 6 })}>Backup download (mehfooz, taala-band)</button>
+        <button onClick={function () { if (!rbPinEq(rpin, superPin())) { setMsg("Backup ke liye pehle upar Super Admin PIN darj karein"); return; } var pn = rpin; setRpin(""); setMsg("Mehfooz backup ban raha hai..."); rbDownloadSafeBackup(pn, setMsg); }} style={Object.assign({}, red, { background: TC.success, marginTop: 6 })}>Backup download (mehfooz, taala-band)</button>
       </div>
       <RbMissingSuppliers />
       {msg ? <div style={{ fontSize: 12, color: "#E8C9B8", marginTop: 8 }}>{msg}</div> : null}
