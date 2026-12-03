@@ -301,8 +301,18 @@
         changed++;
       });
       if (first) {
+        if (snap.empty) {
+          /* naya cloud abhi khali hai: sirf woh aik mobile data chadhaye jis par "rbsync:migrate" laga ho.
+             baqi mobile intezar karein (un ki entry pending mein mehfooz) - koi khali halat cloud par na jaye */
+          if (localStorage.getItem("rbsync:migrate") !== "1") {
+            if (!shownEarly) { shownEarly = true; showApp(); }
+            pendingBadge(); note("Cloud tayyar ho raha hai - thori der baad app khud update ho gi");
+            return;
+          }
+          uploadAll();
+          rawDel("rbsync:migrate");
+        }
         first = false;
-        if (snap.empty) uploadAll();
         readyToPush = true;
         pushFn = push;
         logoutBtn(auth);
