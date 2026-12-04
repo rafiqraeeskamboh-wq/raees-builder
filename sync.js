@@ -110,6 +110,95 @@
   var appSeen = {};
   function hasSeen(k) { return Object.prototype.hasOwnProperty.call(appSeen, k); }
   function remember(k, loc) { if (!hasSeen(k)) appSeen[k] = loc; }
+
+  /* ---------- ENTRY HIFAZAT: jo entry ek dafa aa gayi woh kabhi gum na ho ----------
+     har list (bill, kharcha, wasooli, advance, stock, labour, supplier...) se jo entry hatti hai
+     us ki poori copy "gone-log" mein mehfooz hoti hai (cloud par bhi).
+     - app se jaan boojh kar delete ki gayi  -> "delete" (Super Admin wapas la sakta hai)
+     - bina delete ke ghaib hui (dusre phone / sync se) -> 20 second baad khud wapas list mein aa jati hai */
+  var GONE = "rb2:gone-log";
+  var WATCH = /^rb2:(?:rangpur:)?(advances|cash-adjust|cash-transfers|conversion-log|expenses|gate-passes|labour-payments|labour-work|labourers|parties|party-log|purchases|returns|sales|site-wastage|stock-log|supplier-payments|suppliers|wastage-log)$/;
+  function idMap(str) { var a = jp(str), m = {}; if (Array.isArray(a)) a.forEach(function (x) { if (x && typeof x === "object" && x.id != null) m[String(x.id)] = x; }); return m; }
+  function removedItems(oldS, newS) {
+    if (oldS === newS || !oldS) return [];
+    var o = idMap(oldS), n = idMap(newS), out = [];
+    Object.keys(o).forEach(function (id) { if (!(id in n)) out.push(o[id]); });
+    return out;
+  }
+  function gid() { return "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function goneRead() { var a = jp(localStorage.getItem(GONE)); return Array.isArray(a) ? a : []; }
+  function goneWrite(a) {
+    /* cloud ki aik file 1MB tak - purani hal shuda (theek / delete) pehle hatao, phir sab se purani */
+    var str = JSON.stringify(a);
+    while (str.length > 650000 && a.length) {
+      var i = -1; for (var j = 0; j < a.length; j++) { if (a[j].st !== "check") { i = j; break; } }
+      a.splice(i < 0 ? 0 : i, 1); str = JSON.stringify(a);
+    }
+    localStorage.setItem(GONE, str);
+  }
+  var checkTimer = null, onRestored = function () {};
+  function logGone(k, oldS, newS, how) {
+    if (!WATCH.test(k)) return;
+    var gone = removedItems(oldS, newS);
+    if (!gone.length) return;
+    var a = goneRead(), at = Date.now();
+    if (how === "delete" && gone.length > 30) {
+      /* data saaf (clear) - sirf ids yaad rakho, taake ye khud wapas na aayen */
+      a.push({ id: gid(), key: k, how: "clear", ids: gone.map(function (x) { return String(x.id); }), at: at, dev: DEV });
+    } else {
+      gone.forEach(function (x) { a.push({ id: gid(), key: k, how: how, item: x, at: at, dev: DEV, st: how === "cloud" ? "check" : "" }); });
+    }
+    goneWrite(a);
+    if (how === "cloud") { if (checkTimer) clearTimeout(checkTimer); checkTimer = setTimeout(checkGone, 25000); }
+  }
+  function wasDeleted(a, k, id, since) {
+    return a.some(function (r) {
+      if (r.key !== k || (r.at || 0) < since - 600000) return false;
+      if (r.how === "delete" && r.item && String(r.item.id) === id) return true;
+      if (r.how === "clear" && r.ids && r.ids.indexOf(id) >= 0) return true;
+      return false;
+    });
+  }
+  function putBack(k, item) {
+    var cur = localStorage.getItem(k), arr = jp(cur);
+    if (!Array.isArray(arr)) arr = [];
+    if (arr.some(function (x) { return x && String(x.id) === String(item.id); })) return false;
+    remember(k, cur); /* khula app jo list jaanta hai us mein ye nahi - agli entry par bhi bachi rahe */
+    rawSet(k, JSON.stringify(arr.concat([item])));
+    markPending(k, cur);
+    if (pushFn) pushFn(k); else pendingBadge();
+    return true;
+  }
+  function checkGone() {
+    checkTimer = null;
+    if (!pushFn) return;
+    var a = goneRead(), now = Date.now(), dirty = false, back = 0;
+    a.forEach(function (r) {
+      if (r.how !== "cloud" || r.st !== "check" || !r.item) return;
+      if (r.dev !== DEV && now - (r.at || 0) < 600000) return; /* pehle wohi phone dekhe jis par hua; 10 minute baad koi bhi */
+      if (now - (r.at || 0) < 20000) return;
+      var id = String(r.item.id);
+      if (wasDeleted(a, r.key, id, r.at || 0)) { r.st = "deleted"; dirty = true; return; }
+      if (idMap(localStorage.getItem(r.key))[id]) { r.st = "ok"; dirty = true; return; }
+      if (putBack(r.key, r.item)) { r.st = "wapas"; r.back = now; back++; } else r.st = "ok";
+      dirty = true;
+    });
+    if (dirty) goneWrite(a);
+    if (back) { note(back + " gum hui entry wapas aa gayi"); onRestored(); }
+  }
+  /* Super Admin ke liye (Settings) */
+  window.rbGone = {
+    list: function () { return goneRead(); },
+    present: function (k, id) { return !!idMap(localStorage.getItem(k))[String(id)]; },
+    restore: function (recId) {
+      var a = goneRead(), r = null;
+      a.forEach(function (x) { if (x.id === recId) r = x; });
+      if (!r || !r.item) return false;
+      var ok = putBack(r.key, r.item);
+      r.st = "wapas"; r.back = Date.now(); r.byHand = 1; goneWrite(a);
+      return ok;
+    }
+  };
   var onStale = function () {};
   localStorage.setItem = function (k, v) {
     var prev = localStorage.getItem(k);
@@ -117,6 +206,7 @@
       var mg = merge3(appSeen[k], v, prev);
       if (mg !== v) { appSeen[k] = v; v = mg; onStale(); } else delete appSeen[k];
     }
+    if (isShared(k) && prev !== v) logGone(k, prev, v, "delete");
     rawSet(k, v);
     if (!isShared(k) || prev === v) return;
     /* app khulte waqt apni khali halat likhti hai - wo pending nahi; asal entry (touch ke baad) pending */
@@ -125,6 +215,7 @@
   };
   localStorage.removeItem = function (k) {
     var prev = localStorage.getItem(k);
+    if (isShared(k) && prev !== null) logGone(k, prev, null, "delete");
     rawDel(k);
     if (!isShared(k) || prev === null) return;
     if (pushFn || lastTouch > 0) markPending(k, prev);
@@ -257,8 +348,8 @@
           if (sent !== orig) {
             /* cloud wali dusri entries bhi is phone par le aao */
             remember(k, cur);
-            if (cur === orig) { rawSet(k, sent); clearPending(k); }
-            else { rawSet(k, merge3(orig, cur, sent)); setBase(k, sent); push(k); }
+            if (cur === orig) { logGone(k, cur, sent, "cloud"); rawSet(k, sent); clearPending(k); }
+            else { var m2 = merge3(orig, cur, sent); logGone(k, cur, m2, "cloud"); rawSet(k, m2); setBase(k, sent); push(k); }
             setTimeout(refresh, 2000);
           } else {
             /* cloud tak pahunch gaya - agar beech mein dobara nahi badla to pending khatam */
@@ -280,6 +371,8 @@
       return Promise.all(ks.map(function (k) { return sendNow(k); }));
     }
     onStale = function () { setTimeout(refresh, 2000); };
+    onRestored = function () { setTimeout(refresh, 2000); };
+    setInterval(checkGone, 60000);
     window.addEventListener("online", function () { pendingBadge(); flushPending(); });
     setInterval(function () { if (pCount() && navigator.onLine) flushPending(); }, 60000);
 
@@ -320,10 +413,11 @@
           /* is phone ki pending entry + cloud ka naya data - dono mila do, kuch zaya na ho */
           var mg = merge3(getBase(k), loc, d.v);
           setBase(k, d.v);
-          if (mg !== loc) { remember(k, loc); rawSet(k, mg); changed++; }
+          if (mg !== loc) { remember(k, loc); logGone(k, loc, mg, "cloud"); rawSet(k, mg); changed++; }
           return;
         }
         remember(k, loc);
+        logGone(k, loc, d.v, "cloud");
         rawSet(k, d.v);
         changed++;
       });
@@ -336,6 +430,7 @@
         showApp();
         var fl = flushPending();
         pendingBadge();
+        setTimeout(checkGone, 25000);
         if (changed) {
           /* pending cloud par bhej kar phir reload (zyada se zyada 5 second intezar) */
           Promise.race([fl, new Promise(function (ok) { setTimeout(ok, 5000); })]).then(function () { if (shownEarly) refresh(); else location.reload(); });

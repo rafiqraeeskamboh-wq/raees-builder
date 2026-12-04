@@ -4900,6 +4900,66 @@ function RbLabourEditRow(p) {
     </div>
   );
 }
+/* Entry hifazat: jo entry kisi list se hati - Super Admin dekhe aur wapas laye */
+var RB_GONE_NAMES = { "sales": "Bill", "expenses": "Kharcha", "advances": "Advance", "cash-transfers": "Cash transfer", "cash-adjust": "Cash adjust", "labour-work": "Labour kaam", "labour-payments": "Labour payment", "labourers": "Labour", "purchases": "Supplier kharid", "supplier-payments": "Supplier payment", "suppliers": "Supplier", "stock-log": "Stock", "gate-passes": "Gate pass", "returns": "Wapsi", "parties": "Party", "party-log": "Party lain-dain", "site-wastage": "Site wastage", "wastage-log": "Wastage", "conversion-log": "Conversion" };
+function rbGoneWhat(r) {
+  var k = String(r.key || ""), st = k.indexOf("rb2:rangpur:") === 0 ? "Rangpur" : "Himmat";
+  var nm = k.replace(/^rb2:(rangpur:)?/, "");
+  return (RB_GONE_NAMES[nm] || nm) + " · " + st;
+}
+function rbGoneDesc(x) {
+  if (!x) return "";
+  var parts = [];
+  if (x.serial != null && x.serial !== "") parts.push("#" + x.serial);
+  var nm = x.customerName || x.name || x.supplierName || x.labourerName || x.toName || x.byName || "";
+  if (nm) parts.push(nm);
+  var d = x.note || x.desc || x.detail || x.reason || "";
+  if (d) parts.push(String(d).slice(0, 40));
+  var amt = x.totalBill != null ? x.totalBill : (x.amount != null ? x.amount : null);
+  if (amt != null) parts.push("Rs " + rbMoney(amt));
+  else if (x.qty != null) parts.push("Qty " + x.qty);
+  if (x.date) parts.push(rbDate(x.date));
+  return parts.join(" · ");
+}
+function RbGonePanel() {
+  var a = React.useState("wapas"), tab = a[0], setTab = a[1];
+  var b = React.useState(0), tick = b[0], setTick = b[1];
+  var api = window.rbGone;
+  if (!api) return <div style={{ fontSize: 12.5, color: TC.concrete }}>Cloud se judne ke baad ye list nazar aaye gi.</div>;
+  var all = api.list().slice().reverse();
+  var auto = all.filter(function (r) { return r.st === "wapas" && r.item; });
+  var dels = all.filter(function (r) { return r.how === "delete" && r.item && !api.present(r.key, r.item.id); });
+  var seen = {}; dels = dels.filter(function (r) { var k = r.key + "|" + r.item.id; if (seen[k]) return false; seen[k] = 1; return true; });
+  var list = tab === "wapas" ? auto : dels;
+  function when(ms) { try { var d = new Date(ms); return rbDate(isoOf(d)) + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); } catch (e) { return ""; } }
+  function restore(r) {
+    if (!window.confirm(rbGoneWhat(r) + "\n" + rbGoneDesc(r.item) + "\n\nYe entry wapas lani hai?")) return;
+    api.restore(r.id); setTick(tick + 1);
+    setTimeout(function () { location.reload(); }, 900);
+  }
+  var pill = function (on) { return { flex: 1, padding: "8px 6px", borderRadius: 8, border: "1.5px solid " + (on ? TC.amber : "#3A362C"), background: on ? TC.amber : "transparent", color: on ? TC.ink : "#D8CDA9", fontSize: 12, fontWeight: 700, cursor: "pointer" }; };
+  return (
+    <div>
+      <div style={{ fontSize: 12, color: TC.concrete, marginBottom: 8, lineHeight: 1.45 }}>Jo entry bina delete kiye ghaib ho, woh khud wapas aa jati hai. Jo delete ki gayi hon, woh yahan se wapas la sakte hain.</div>
+      <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+        <button onClick={function () { setTab("wapas"); }} style={pill(tab === "wapas")}>Khud wapas aayi ({auto.length})</button>
+        <button onClick={function () { setTab("del"); }} style={pill(tab === "del")}>Delete ki gayi ({dels.length})</button>
+      </div>
+      {list.length === 0 ? <div style={{ fontSize: 12.5, color: TC.concrete, padding: "6px 2px" }}>Koi entry nahi</div> : list.slice(0, 200).map(function (r) {
+        return (
+          <div key={r.id} style={{ display: "flex", gap: 8, alignItems: "center", padding: "7px 2px", borderBottom: "1px solid #2E2A22" }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: TC.cream }}>{rbGoneWhat(r)}</div>
+              <div style={{ fontSize: 11.5, color: "#D8CDA9", wordBreak: "break-word" }}>{rbGoneDesc(r.item)}</div>
+              <div style={{ fontSize: 10.5, color: TC.concrete }}>{tab === "wapas" ? "Ghaib hui " + when(r.at) + " · wapas " + when(r.back) : "Delete " + when(r.at)}</div>
+            </div>
+            {tab === "del" ? <button onClick={function () { restore(r); }} style={{ padding: "7px 10px", borderRadius: 7, border: "none", background: TC.success, color: TC.cream, fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>Wapas lao</button> : <span style={{ fontSize: 11, color: "#7FD39A", fontWeight: 700 }}>&#10003; Wapas</span>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 function SettingsTab(p) {
   var t = p.t, lang = p.lang, role = p.role, onLang = p.onLang, onRole = p.onRole, onClear = p.onClear, activityLog = p.activityLog; var permissions = p.permissions || DEFAULT_PERMISSIONS, onTogglePermission = p.onTogglePermission; var security = p.security || {}, onSetUserPin = p.onSetUserPin; var nextSerial = p.nextSerial, onSetNextSerial = p.onSetNextSerial; var onSetAdminPin = p.onSetAdminPin; var onLockDevice = p.onLockDevice;
   var a = React.useState(false), confirming = a[0], setConfirming = a[1];
@@ -4909,6 +4969,11 @@ function SettingsTab(p) {
         <button onClick={function () { window.dispatchEvent(new Event("rb-open-trash")); setTimeout(function () { var el = document.getElementById("rb-trash"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); }} style={{ width: "100%", padding: "13px", borderRadius: 10, border: "none", background: "#B0262B", color: "#fff", fontSize: 14, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
           <Ico name="trash" size={16} color="#fff" /> Recycle Bin ({(p.superData.trash || []).length}) - Wapas layein / Reback
         </button>
+      ) : null}
+      {role === "admin" && rbIsSuper() ? (
+        <SettingsBlock icon={<Ico name="history" size={16} color={TC.cream} />} title="Entry Hifazat - koi entry gum na ho">
+          <RbGonePanel />
+        </SettingsBlock>
       ) : null}
       {role === "admin" && onSetNextSerial ? (
         <SettingsBlock icon={<Ico name="receipt" size={16} color={TC.cream} />} title={t("nextBillNo")}>
