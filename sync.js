@@ -102,8 +102,21 @@
   }
 
   var pushFn = null; /* cloud tayyar ho to set hota hai */
+  /* ENTRY GHAIB HONE KA ILAJ:
+     dusre phone (jaise Sajid) ki nayi entry cloud se is phone ke storage mein aa jati hai, magar khula hua
+     app (jaise Rafiq ka) abhi purani list yaad rakhta hai. Rafiq koi bhi nayi entry kare to app apni puraani
+     list likhta - Sajid ki entry mit jati thi. Ab: app jo list jaanta hai (appSeen) us se milan kar ke
+     dusre phone ki entries hamesha bachi rehti hain. */
+  var appSeen = {};
+  function hasSeen(k) { return Object.prototype.hasOwnProperty.call(appSeen, k); }
+  function remember(k, loc) { if (!hasSeen(k)) appSeen[k] = loc; }
+  var onStale = function () {};
   localStorage.setItem = function (k, v) {
     var prev = localStorage.getItem(k);
+    if (isShared(k) && hasSeen(k) && prev !== appSeen[k]) {
+      var mg = merge3(appSeen[k], v, prev);
+      if (mg !== v) { appSeen[k] = v; v = mg; onStale(); } else delete appSeen[k];
+    }
     rawSet(k, v);
     if (!isShared(k) || prev === v) return;
     /* app khulte waqt apni khali halat likhti hai - wo pending nahi; asal entry (touch ke baad) pending */
@@ -226,11 +239,31 @@
     var readyToPush = false;
 
     function sendNow(k) {
-      var v = localStorage.getItem(k);
-      return col.doc(toId(k)).set({ v: v === null ? "" : v, dev: DEV, at: Date.now() })
+      /* cloud par bhejne se pehle cloud ki taaza halat parho; agar beech mein kisi aur phone ne
+         isi list mein entry ki ho to dono mila kar bhejo - kisi ki entry na mite (pehle seedha likh deta tha) */
+      var ref = col.doc(toId(k)), orig = null, sent = null;
+      return db.runTransaction(function (tx) {
+        return tx.get(ref).then(function (doc) {
+          orig = localStorage.getItem(k); sent = orig;
+          var d = doc.exists ? (doc.data() || {}) : {};
+          var remote = typeof d.v === "string" && d.v !== "" ? d.v : null;
+          var hasBase = localStorage.getItem("rbsync:base:" + k) !== null;
+          if (hasBase && remote !== null && remote !== orig && remote !== getBase(k)) sent = merge3(getBase(k), orig, remote);
+          tx.set(ref, { v: sent === null ? "" : sent, dev: DEV, at: Date.now() });
+        });
+      })
         .then(function () {
-          /* cloud tak pahunch gaya - agar beech mein dobara nahi badla to pending khatam */
-          if (localStorage.getItem(k) === v) clearPending(k); else setBase(k, v);
+          var cur = localStorage.getItem(k);
+          if (sent !== orig) {
+            /* cloud wali dusri entries bhi is phone par le aao */
+            remember(k, cur);
+            if (cur === orig) { rawSet(k, sent); clearPending(k); }
+            else { rawSet(k, merge3(orig, cur, sent)); setBase(k, sent); push(k); }
+            setTimeout(refresh, 2000);
+          } else {
+            /* cloud tak pahunch gaya - agar beech mein dobara nahi badla to pending khatam */
+            if (cur === sent) clearPending(k); else setBase(k, sent);
+          }
           pendingBadge();
           if (!pCount()) note("Cloud pe mehfooz");
         })
@@ -246,6 +279,7 @@
       var ks = Object.keys(pRead());
       return Promise.all(ks.map(function (k) { return sendNow(k); }));
     }
+    onStale = function () { setTimeout(refresh, 2000); };
     window.addEventListener("online", function () { pendingBadge(); flushPending(); });
     setInterval(function () { if (pCount() && navigator.onLine) flushPending(); }, 60000);
 
@@ -286,9 +320,10 @@
           /* is phone ki pending entry + cloud ka naya data - dono mila do, kuch zaya na ho */
           var mg = merge3(getBase(k), loc, d.v);
           setBase(k, d.v);
-          if (mg !== loc) { rawSet(k, mg); changed++; }
+          if (mg !== loc) { remember(k, loc); rawSet(k, mg); changed++; }
           return;
         }
+        remember(k, loc);
         rawSet(k, d.v);
         changed++;
       });
