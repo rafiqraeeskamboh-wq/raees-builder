@@ -1206,6 +1206,19 @@ function RaeesBuilderApp() {
     if (!bad) return;
     setSales(function (prev) { return prev.map(function (x) { var d = Number(x.dues) || 0; if (!(d > 0 && d < 1)) return x; var nt = Math.max(0, (Number(x.totalBill) || 0) - d); return Object.assign({}, x, { totalBill: nt, discount: (Number(x.discount) || 0) + d, advance: Math.min(nt, Number(x.advance) || 0), dues: 0 }); }); });
   }, [sales]);
+  /* jis bill mein wasooli (jaise advance receipt) jama hai magar bill par advance kam/0 likha hai - usi date ki wasooli bill mein lagao */
+  React.useEffect(function () {
+    function fix(x) {
+      if (!x || x.isOpening) return null;
+      var ps = (x.payments || []).reduce(function (a, py) { return a + (Number(py && py.amount) || 0); }, 0);
+      var adv = Number(x.advance) || 0, tb = Number(x.totalBill) || 0;
+      if (!(ps > adv + 0.5) || !(adv < tb)) return null;
+      var na = Math.min(tb, ps);
+      return Object.assign({}, x, { advance: na, dues: Math.max(0, tb - na), paidInFull: tb - na <= 0 });
+    }
+    if (!sales.some(function (x) { return !!fix(x); })) return;
+    setSales(function (prev) { return prev.map(function (x) { return fix(x) || x; }); });
+  }, [sales]);
   /* purane pemaish gate passes se room / kitchen wali lines hatao (bill ki pemaish thi, maal nahi) */
   React.useEffect(function () {
     var byId = {}; sales.forEach(function (x) { byId[x.id] = x; });
@@ -2834,6 +2847,13 @@ function editStockEntry(id, qty, date) {
           advance: sale.advance, dues: sale.dues, paidInFull: sale.paidInFull,
           serial: wantSerial > 0 ? wantSerial : s.serial
         });
+        /* jo wasooli (advance receipt samait) is bill mein usi date ko jama ho chuki hai, wo edit se gum na ho */
+        var paidSum = (s.payments || []).reduce(function (a, py) { return a + (Number(py && py.amount) || 0); }, 0);
+        var tb = Number(updated.totalBill) || 0;
+        if (paidSum > (Number(updated.advance) || 0)) {
+          var fixedAdv = Math.min(tb, paidSum);
+          updated.advance = fixedAdv; updated.dues = Math.max(0, tb - fixedAdv); updated.paidInFull = updated.dues <= 0;
+        }
         return updated;
       });
       setSales(nextSales);
