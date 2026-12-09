@@ -97,11 +97,12 @@ function BillModal(p) {
   var advInfo = (function () {
     var used = Number(sale.advanceUsed) || 0; if (used <= 0) return null;
     var all = []; try { all = rbGet("advances", []) || []; } catch (e) { all = []; }
-    var before = 0, nos = [];
+    var before = 0, nos = [], rows = [];
     (sale.payments || []).forEach(function (pay) {
       if (!pay.fromAdvance) return;
       var x = null; all.forEach(function (a) { if (a.id === pay.fromAdvance) x = a; });
       if (!x) { before += Number(pay.amount) || 0; return; }
+      rows.push({ no: x.no, date: x.date, who: rbWhoLabel(x.by, x.byName), amount: Number(x.amount) || 0, used: Number(pay.amount) || 0 });
       var prev = 0, uses = x.uses || [];
       for (var i = 0; i < uses.length; i++) { if (uses[i].saleId === sale.id) break; prev += Number(uses[i].amount) || 0; }
       before += Math.max(0, (Number(x.amount) || 0) - prev);
@@ -109,7 +110,7 @@ function BillModal(p) {
     });
     var cashPaid = Math.max(0, (Number(sale.advance) || 0) - used);
     var shown = cashPaid + before;
-    return { shown: shown, used: used, left: Math.max(0, shown - (Number(sale.totalBill) || 0)), nos: nos.join(", ") };
+    return { shown: shown, used: used, left: Math.max(0, shown - (Number(sale.totalBill) || 0)), nos: nos.join(", "), rows: rows };
   })();
   var shownAdvance = advInfo ? advInfo.shown : sale.advance;
   var waText = t("appName") + NL + t("billNo") + ": #" + sale.serial
@@ -117,7 +118,8 @@ function BillModal(p) {
     + NL + t("totalBill") + ": Rs " + rbMoney(sale.totalBill)
     + (sabqa > 0 ? NL + "Sabqa baqaya: Rs " + rbMoney(sabqa) + NL + "Grand total: Rs " + rbMoney((Number(sale.totalBill) || 0) + sabqa) : "")
     + NL + t("advance") + ": Rs " + rbMoney(shownAdvance)
-    + (advInfo && advInfo.left > 0 ? NL + "Advance baqi (jama): Rs " + rbMoney(advInfo.left) : NL + (sabqa > 0 ? "Total Baqaya" : t("dues")) + ": Rs " + rbMoney((Number(sale.dues) || 0) + sabqa));
+    + (advInfo && advInfo.left > 0 ? NL + "Advance baqi (jama): Rs " + rbMoney(advInfo.left) : NL + (sabqa > 0 ? "Total Baqaya" : t("dues")) + ": Rs " + rbMoney((Number(sale.dues) || 0) + sabqa))
+    + (advInfo && advInfo.rows.length ? advInfo.rows.map(function (r) { return NL + "Advance #" + (r.no || "-") + " (" + rbDate(r.date) + ") - liya: " + r.who + " - is bill mein Rs " + rbMoney(r.used); }).join("") : "");
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 9080, overflowY: "auto" }}>
       <div style={{ maxWidth: 480, margin: "0 auto", minHeight: "100vh", padding: 16 }}>
@@ -256,7 +258,8 @@ function BillModal(p) {
             {(advInfo && advInfo.left > 0)
               ? <TotalRow label="Advance baqi (jama)" value={rbMoney(advInfo.left)} accent={TC.success} />
               : <TotalRow label={sabqa > 0 ? "Total Baqaya" : t("dues")} value={rbMoney((Number(sale.dues) || 0) + sabqa)} accent={((Number(sale.dues) || 0) + sabqa) > 0 ? TC.stamp : TC.success} />}
-            {advInfo ? <div style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}>{"Advance" + (advInfo.nos ? " receipt " + advInfo.nos : "") + " se Rs " + rbMoney(advInfo.used) + " is bill mein laga"}</div> : null}
+            {advInfo && advInfo.rows.length ? advInfo.rows.map(function (r, i) { return <div key={i} style={{ fontSize: 10.5, color: TC.ink, marginTop: 2 }}>{"Advance #" + (r.no || "-") + " · " + rbDate(r.date) + " · liya: "}<b>{r.who}</b>{" · Rs " + rbMoney(r.amount) + " (is bill mein Rs " + rbMoney(r.used) + ")"}</div>; })
+              : (advInfo ? <div style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}>{"Advance" + (advInfo.nos ? " receipt " + advInfo.nos : "") + " se Rs " + rbMoney(advInfo.used) + " is bill mein laga"}</div> : null)}
           </div>
 
           <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 34 }}>
@@ -1206,6 +1209,53 @@ function RaeesBuilderApp() {
     if (!bad) return;
     setSales(function (prev) { return prev.map(function (x) { var d = Number(x.dues) || 0; if (!(d > 0 && d < 1)) return x; var nt = Math.max(0, (Number(x.totalBill) || 0) - d); return Object.assign({}, x, { totalBill: nt, discount: (Number(x.discount) || 0) + d, advance: Math.min(nt, Number(x.advance) || 0), dues: 0 }); }); });
   }, [sales]);
+  /* customer ka khula advance (bill ke baad aayi wasooli advance ke tor par likhi ho to bhi) usi customer ke
+     baqaya wale bill mein khud lag jaye - purana bill pehle. Har phone par ek jaisi id, taake do dafa na lage */
+  React.useEffect(function () {
+    if (role === "admin" && rbIsSuper()) return;
+    if (typeof rbCustKey !== "function") return;
+    var open = advances.filter(function (x) { return x && advLeft(x) > 0; });
+    if (!open.length) return;
+    var leftOf = {}, duesOf = {}, plan = [];
+    open.slice().sort(function (m, n) { return String(m.date || "").localeCompare(String(n.date || "")) || ((Number(m.no) || 0) - (Number(n.no) || 0)); }).forEach(function (x) {
+      var k = rbCustKey(x.name); leftOf[x.id] = advLeft(x);
+      sales.filter(function (sl) { return sl && !sl.isOpening && (Number(sl.dues) || 0) >= 1 && rbCustKey(sl.customerName) === k; })
+        .sort(function (m, n) { return String(m.date || "").localeCompare(String(n.date || "")) || ((Number(m.serial) || 0) - (Number(n.serial) || 0)); })
+        .forEach(function (sl) {
+          var d = duesOf[sl.id] != null ? duesOf[sl.id] : (Number(sl.dues) || 0);
+          var u = Math.min(leftOf[x.id], d); if (!(u > 0)) return;
+          var pid = "aa" + x.id + sl.id + (sl.payments || []).filter(function (py) { return py && py.fromAdvance === x.id; }).length;
+          if ((sl.payments || []).some(function (py) { return py && py.id === pid; })) return;
+          leftOf[x.id] -= u; duesOf[sl.id] = d - u;
+          plan.push({ pid: pid, adv: x, saleId: sl.id, serial: sl.serial, amount: u, date: String(x.date || "") > String(sl.date || "") ? x.date : sl.date });
+        });
+    });
+    if (!plan.length) return;
+    setSales(function (prev) {
+      return prev.map(function (sl) {
+        var ps = plan.filter(function (q) { return q.saleId === sl.id; }); if (!ps.length) return sl;
+        var pays = (sl.payments || []).slice(), add = 0;
+        ps.forEach(function (q) {
+          if (pays.some(function (py) { return py && py.id === q.pid; })) return;
+          pays.push({ id: q.pid, amount: q.amount, date: q.date, by: q.adv.by, byName: q.adv.byName, fromAdvance: q.adv.id, note: "Advance receipt #" + q.adv.no, auto: 1 });
+          add += q.amount;
+        });
+        if (!add) return sl;
+        var tb = Number(sl.totalBill) || 0, na = Math.min(tb, (Number(sl.advance) || 0) + add);
+        return Object.assign({}, sl, { payments: pays, advance: na, dues: Math.max(0, tb - na), paidInFull: tb - na <= 0, advanceUsed: (Number(sl.advanceUsed) || 0) + add });
+      });
+    });
+    setAdvances(function (a) {
+      return a.map(function (x) {
+        var ps = plan.filter(function (q) { return q.adv.id === x.id; }); if (!ps.length) return x;
+        var uses = (x.uses || []).slice(), add = 0;
+        ps.forEach(function (q) { uses.push({ amount: q.amount, serial: q.serial, saleId: q.saleId, date: q.date, auto: 1 }); add += q.amount; });
+        var nx = Object.assign({}, x, { used: (Number(x.used) || 0) + add, uses: uses });
+        if (advLeft(nx) <= 0) nx.status = "used";
+        return nx;
+      });
+    });
+  }, [sales, advances]);
   /* jis bill mein wasooli (jaise advance receipt) jama hai magar bill par advance kam/0 likha hai - usi date ki wasooli bill mein lagao */
   React.useEffect(function () {
     function fix(x) {
@@ -1634,8 +1684,8 @@ function RaeesBuilderApp() {
     toastRef.current = window.setTimeout(function () { setToast(""); }, 2200);
   }
 
-  function logActivity(type, detail) {
-    var entry = { id: rbUid(), role: role, type: type, detail: detail, date: rbToday(), createdAt: new Date().toISOString() };
+  function logActivity(type, detail, extra) {
+    var entry = Object.assign({ id: rbUid(), role: role, byName: rbSessionName(), type: type, detail: detail, date: rbToday(), createdAt: new Date().toISOString() }, extra || {});
     setActivityLog(function (a) { return [entry].concat(a).slice(0, 300); });
   }
 
@@ -2000,6 +2050,36 @@ function RaeesBuilderApp() {
     });
     showToast("Advance wapas: Rs " + rbMoney(amt));
     logActivity("advance_returned", "Rs " + rbMoney(amt));
+  }
+
+  /* advance receipt baad mein kisi bhi bill mein lagana (naqad nahi aata - advance wale din hi Day Book mein aa chuka) */
+  function applyAdvanceToBill(advId, saleId, amount) {
+    if (rbSuperNoTx()) return false;
+    var adv = null; advances.forEach(function (x) { if (x.id === advId) adv = x; });
+    var s0 = null; sales.forEach(function (x) { if (x.id === saleId) s0 = x; });
+    if (!adv || !s0 || s0.isOpening) return false;
+    var u = Math.min(Number(amount) || 0, advLeft(adv), Math.max(0, Number(s0.dues) || 0));
+    if (!(u > 0)) return false;
+    var dt = rbToday();
+    var pay = { id: rbUid(), amount: u, date: dt, by: role, byName: rbSessionName(), fromAdvance: adv.id, note: "Advance receipt #" + adv.no };
+    setSales(function (prev) {
+      return prev.map(function (x) {
+        if (x.id !== saleId) return x;
+        var tb = Number(x.totalBill) || 0, na = Math.min(tb, (Number(x.advance) || 0) + u);
+        return Object.assign({}, x, { payments: (x.payments || []).concat([pay]), advance: na, dues: Math.max(0, tb - na), paidInFull: tb - na <= 0, advanceUsed: (Number(x.advanceUsed) || 0) + u });
+      });
+    });
+    setAdvances(function (a) {
+      return a.map(function (x) {
+        if (x.id !== advId) return x;
+        var nx = Object.assign({}, x, { used: (Number(x.used) || 0) + u, uses: (x.uses || []).concat([{ amount: u, serial: s0.serial, saleId: s0.id, date: dt }]) });
+        if (advLeft(nx) <= 0) nx.status = "used";
+        return nx;
+      });
+    });
+    showToast("Advance Rs " + rbMoney(u) + " bill #" + s0.serial + " mein lag gaya");
+    logActivity("advance_used", "Advance #" + adv.no + " " + adv.name + " > bill #" + s0.serial + " - Rs " + rbMoney(u));
+    return true;
   }
 
   function addSupplierPayment(supplierId, amount, date, note) {
@@ -3062,7 +3142,7 @@ function editStockEntry(id, qty, date) {
     });
     setSales(nextSales);
     showToast(t("recordPayment"));
-    if (updated) logActivity("payment_collected", updated.customerName + " — Rs " + rbMoney(amt));
+    if (updated) logActivity("payment_collected", updated.customerName + " — Rs " + rbMoney(amt), { saleId: saleId, serial: updated.serial, amount: amt, payDate: date || rbToday() });
     return updated;
   }
 
@@ -3128,7 +3208,7 @@ function editStockEntry(id, qty, date) {
       personAll={{ sales: sales, advances: advances, returnLog: returnLog, expenses: expenses, suppliers: suppliers, supplierPayments: storeSupPays, labourers: labourers, labourPayments: labourPayments, transfers: transfers, cashAdjust: cashAdjust }} />
       : <EmptyState icon={<Ico name="grid" size={30} color={TC.concrete} />} text={t("accountantNoStock")} />;
   } else if (tab === "dues") {
-    body = <DuesTab t={t} role={role} advances={advances} onAddAdvance={addAdvance} onReturnAdvance={returnAdvance} sales={sales} onOpen={setViewingBill} onCollect={collectPayment} onReceipt={setViewingReceipt} onAddOpening={addCustomerOpening} onDeleteOpening={deleteCustomerOpening} />;
+    body = <DuesTab t={t} role={role} advances={advances} onAddAdvance={addAdvance} onReturnAdvance={returnAdvance} onApplyAdvance={applyAdvanceToBill} sales={sales} onOpen={setViewingBill} onCollect={collectPayment} onReceipt={setViewingReceipt} onAddOpening={addCustomerOpening} onDeleteOpening={deleteCustomerOpening} />;
   } else if (tab === "settings") {
     body = <SettingsTab labourSettings={{ labourers: labourers, labourConfig: labourConfig, onSaveConfig: saveLabourConfig, onAddLabourer: addLabourer, onRename: renameLabourer, onSetKinds: setLabourerKinds }} catNames={catNames} onSaveCatNames={saveCatNames} t={t} lang={lang} role={role} nextSerial={nextSerial} onSetNextSerial={function (n) { if (Number(n) > 0) { setNextSerial(Number(n)); showToast(t("nextBillNo") + " #" + Number(n)); logActivity("serial_set", "#" + Number(n)); } }} onLang={setLang} onRole={handleRoleChange} permissions={permissions} onTogglePermission={togglePermission}
       onClear={clearAllData} superData={{ colls: RB_COLLS, trash: trash, onSave: superSaveRecord, onDelete: superDeleteRecord, onRestore: superRestore, onForget: superForget }} activityLog={activityLog} security={security} onSetUserPin={setUserPin} onSetAdminPin={setAdminPin} onSetSuperPin={setSuperPin} onSetPeople={setPeople} onLockDevice={lockDeviceToUser} />;

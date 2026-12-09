@@ -69,6 +69,42 @@
   /* 3-tarfa milana: base (pehle), local (is phone), remote (cloud) */
   function jp(x) { try { return x === null || x === undefined || x === "" ? null : JSON.parse(x); } catch (e) { return undefined; } }
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  /* aik hi bill do phone par ek saath badla (jaise ek par wasooli, dusre par advance laga) - dono ki wasooli rahe */
+  function mergeItem(b, x, r) {
+    if (!x || !r || typeof x !== "object" || typeof r !== "object") return x;
+    if (Array.isArray(x.returns) || Array.isArray(x.uses)) return mergeAdv(b, x, r);
+    if (!Array.isArray(x.payments) || !Array.isArray(r.payments)) return x;
+    var bp = {}; ((b && Array.isArray(b.payments)) ? b.payments : []).forEach(function (p) { if (p && p.id != null) bp[p.id] = 1; });
+    var have = {}; x.payments.forEach(function (p) { if (p && p.id != null) have[p.id] = 1; });
+    var extra = r.payments.filter(function (p) { return p && p.id != null && !have[p.id] && !bp[p.id]; });
+    if (!extra.length) return x;
+    var add = 0, disc = 0, fromAdv = 0;
+    extra.forEach(function (p) { add += Number(p.amount) || 0; disc += Number(p.discount) || 0; if (p.fromAdvance) fromAdv += Number(p.amount) || 0; });
+    var tb = Math.max(0, (Number(x.totalBill) || 0) - disc);
+    var na = Math.min(tb, (Number(x.advance) || 0) + add);
+    var o = {}; Object.keys(x).forEach(function (k) { o[k] = x[k]; });
+    o.payments = x.payments.concat(extra);
+    o.totalBill = tb; o.discount = (Number(x.discount) || 0) + disc;
+    o.advance = na; o.dues = Math.max(0, tb - na); o.paidInFull = o.dues <= 0;
+    if (fromAdv) o.advanceUsed = (Number(x.advanceUsed) || 0) + fromAdv;
+    return o;
+  }
+  /* advance receipt: ek phone par wapsi, dusre par bill mein laga - dono rahein */
+  function mergeAdv(b, x, r) {
+    var o = {}; Object.keys(x).forEach(function (k) { o[k] = x[k]; });
+    var changed = false;
+    ["returns", "uses"].forEach(function (f) {
+      var bx = {}; ((b && Array.isArray(b[f])) ? b[f] : []).forEach(function (e) { bx[JSON.stringify(e)] = 1; });
+      var have = {}; (Array.isArray(x[f]) ? x[f] : []).forEach(function (e) { have[JSON.stringify(e)] = 1; });
+      var extra = (Array.isArray(r[f]) ? r[f] : []).filter(function (e) { var k = JSON.stringify(e); return !have[k] && !bx[k]; });
+      if (!extra.length) return;
+      changed = true;
+      o[f] = (Array.isArray(x[f]) ? x[f] : []).concat(extra);
+      var add = extra.reduce(function (n, e) { return n + (Number(e && e.amount) || 0); }, 0);
+      if (f === "returns") o.returnedAmt = (Number(x.returnedAmt) || 0) + add; else o.used = (Number(x.used) || 0) + add;
+    });
+    return changed ? o : x;
+  }
   function merge3(baseS, localS, remoteS) {
     var B = jp(baseS), L = jp(localS), Rm = jp(remoteS);
     if (L === undefined || Rm === undefined) return localS;
@@ -85,6 +121,7 @@
         var r = rm[x.id], b = bm[x.id];
         if (r && b && same(x, b) && !same(r, b)) return r; /* yahan nahi badla, wahan badla */
         if (!r && b && same(x, b)) return null;          /* wahan delete hua, yahan nahi badla */
+        if (r && !same(x, r)) return mergeItem(b, x, r); /* dono jaga badla - dusre phone ki wasooli bhi rahe */
         return x;
       }).filter(function (x) { return x !== null; });
       var add = Rm.filter(function (x) { return !lm[x.id] && !bm[x.id]; }); /* wahan naya bana */
@@ -186,6 +223,88 @@
     if (dirty) goneWrite(a);
     if (back) { note(back + " gum hui entry wapas aa gayi"); onRestored(); }
   }
+  /* ---------- EK DAFA: Sajid ki 06-09 Dec 2026 ki gum hui entries wapas (gone-log + Recycle Bin se) ----------
+     sirf wohi entry jo ab list mein nahi; har phone par ek hi id - do dafa nahi aati */
+  var RECOVER = "rbsync:recover-sajid-0609b"; /* har phone apna - har phone apni copy (backup / Recycle Bin) mein dhoonde */
+  function recoverOnce() {
+    if (localStorage.getItem(RECOVER)) return;
+    var FROM = "2026-12-06", TO = "2026-12-09", WHO = "sajid";
+    function nm(v) { return String(v || "").trim().toLowerCase(); }
+    function isWho(x) { return !!x && [x.byName, x.name, x.createdByName, x.userEditedBy].some(function (n) { return nm(n) === WHO; }); }
+    function inR(d) { d = String(d || "").slice(0, 10); return d >= FROM && d <= TO; }
+    var n = 0;
+    /* 1) puri entry jo list se hat gayi (gone-log mein poori copy) */
+    goneRead().forEach(function (r) {
+      if (!r || !r.item || !r.key || !WATCH.test(r.key)) return;
+      if (!inR(r.item.date) || !isWho(r.item)) return;
+      if (idMap(localStorage.getItem(r.key))[String(r.item.id)]) return;
+      if (putBack(r.key, r.item)) n++;
+    });
+    /* 2) Recycle Bin ki purani halat se: entry ya bill ki wasooli jo ab nahi */
+    var CK = { sales: "sales", expenses: "expenses", advances: "advances", labourPayments: "labour-payments", supplierPayments: "supplier-payments", transfers: "cash-transfers", cashAdjust: "cash-adjust", returnLog: "returns" };
+    var SHARED = { "supplier-payments": 1, "cash-transfers": 1 };
+    [["rb2:trash", "rb2:"], ["rb2:rangpur:trash", "rb2:rangpur:"]].forEach(function (tk) {
+      var tl = jp(localStorage.getItem(tk[0])); if (!Array.isArray(tl)) return;
+      tl.forEach(function (t) {
+        if (!t || !t.item || !CK[t.coll]) return;
+        if (/super/i.test(String(t.by || "")) || nm(t.by) === "rafiq raees") return; /* Super Admin ne jaan boojh kar hataya */
+        var key = (SHARED[CK[t.coll]] ? "rb2:" : tk[1]) + CK[t.coll];
+        var cur = localStorage.getItem(key), arr = jp(cur); if (!Array.isArray(arr)) return;
+        var now = null; arr.forEach(function (x) { if (x && String(x.id) === String(t.item.id)) now = x; });
+        if (!now) {
+          if (inR(t.item.date) && isWho(t.item) && putBack(key, t.item)) n++;
+          return;
+        }
+        if (t.coll !== "sales" || !Array.isArray(t.item.payments)) return;
+        var have = {}; (now.payments || []).forEach(function (py) { if (py && py.id != null) have[py.id] = 1; });
+        var miss = t.item.payments.filter(function (py) { return py && py.id != null && !have[py.id] && !py.fromAdvance && inR(py.date) && (nm(py.byName) === WHO || (!py.byName && py.by === "accountant" && nm(t.item.createdByName) === WHO)); });
+        if (!miss.length) return;
+        var base0 = {}; Object.keys(now).forEach(function (k) { base0[k] = now[k]; }); base0.payments = Array.isArray(now.payments) ? now.payments : [];
+        var fixed = mergeItem(null, base0, { payments: miss });
+        remember(key, cur);
+        rawSet(key, JSON.stringify(arr.map(function (x) { return x === now ? fixed : x; })));
+        markPending(key, cur);
+        if (pushFn) pushFn(key);
+        n += miss.length;
+      });
+    });
+    /* 3) is phone par pade backup (data saaf karne se pehle wala) */
+    var BK = { sales: 1, expenses: 1, advances: 1, "labour-payments": 1, "supplier-payments": 1, "cash-transfers": 1, "cash-adjust": 1, returns: 1 };
+    try {
+      Object.keys(localStorage).forEach(function (bkKey) {
+        if (bkKey.indexOf("raees-backup-") !== 0) return;
+        var b = jp(localStorage.getItem(bkKey)); if (!b || typeof b !== "object") return;
+        var sets = [];
+        if (b.data && b.store) sets.push([b.store, b.data]);
+        if (b.stores) Object.keys(b.stores).forEach(function (st) { sets.push([st, b.stores[st]]); });
+        sets.forEach(function (sd) {
+          var pre = sd[0] === "rangpur" ? "rb2:rangpur:" : "rb2:", d = sd[1] || {};
+          Object.keys(BK).forEach(function (k) {
+            var old = d[k]; if (typeof old === "string") old = jp(old); if (!Array.isArray(old)) return;
+            var key = (k === "supplier-payments" || k === "cash-transfers" ? "rb2:" : pre) + k;
+            old.forEach(function (it) {
+              if (!it || it.id == null) return;
+              var cur = localStorage.getItem(key), arr = jp(cur); if (!Array.isArray(arr)) arr = [];
+              var now = null; arr.forEach(function (x) { if (x && String(x.id) === String(it.id)) now = x; });
+              if (!now) { if (inR(it.date) && isWho(it) && putBack(key, it)) n++; return; }
+              if (k !== "sales" || !Array.isArray(it.payments)) return;
+              var have = {}; (now.payments || []).forEach(function (py) { if (py && py.id != null) have[py.id] = 1; });
+              var miss = it.payments.filter(function (py) { return py && py.id != null && !have[py.id] && !py.fromAdvance && inR(py.date) && (nm(py.byName) === WHO || (!py.byName && py.by === "accountant" && nm(it.createdByName) === WHO)); });
+              if (!miss.length) return;
+              var b0 = {}; Object.keys(now).forEach(function (q) { b0[q] = now[q]; }); b0.payments = Array.isArray(now.payments) ? now.payments : [];
+              var fx = mergeItem(null, b0, { payments: miss });
+              remember(key, cur); rawSet(key, JSON.stringify(arr.map(function (x) { return x === now ? fx : x; }))); markPending(key, cur); if (pushFn) pushFn(key);
+              n += miss.length;
+            });
+          });
+        });
+      });
+    } catch (e) {}
+    try { rawSet(RECOVER, JSON.stringify({ at: Date.now(), restored: n })); } catch (e) {}
+    note(n ? ("Sajid ki " + n + " gum hui entry (06-09 Dec) wapas aa gayi") : "Sajid 06-09 Dec: is phone par koi gum hui entry nahi mili", function () { var b = document.getElementById("rbNote"); if (b) b.style.display = "none"; });
+    if (n) setTimeout(function () { onRestored(); }, 1500);
+  }
+
   /* Super Admin ke liye (Settings) */
   window.rbGone = {
     list: function () { return goneRead(); },
@@ -329,45 +448,6 @@
        one. Flips to true once, right after the first snapshot is handled. */
     var readyToPush = false;
 
-    /* DHOONDO (06-09 Dec): is phone par jo bhi entry 06 se 09 Dec ki hai, us ki sirf COPY cloud par
-       alag file "rescue__<phone>" mein rakh do - app ka koi data badalta nahi, sirf copy jati hai.
-       Cloud ka data aane se PEHLE chalta hai, taake phone ki apni entries pakri jayen. */
-    (function rescueCopy() {
-      try {
-        var FROM = "2026-12-06", TO = "2026-12-09";
-        function inD(v) { v = String(v || "").slice(0, 10); return v >= FROM && v <= TO; }
-        function inR(x) {
-          if (!x || typeof x !== "object") return false;
-          if (inD(x.date) || inD(x.createdAt)) return true;
-          if (typeof x.at === "string" && inD(x.at)) return true;
-          return !!(x.item && typeof x.item === "object" && (inD(x.item.date) || inD(x.item.createdAt)));
-        }
-        var found = {}, n = 0;
-        for (var i = 0; i < localStorage.length; i++) {
-          var k = localStorage.key(i);
-          if (!k || !(WATCH.test(k) || k === GONE || /^rb2:(?:rangpur:)?(activity-log|trash)$/.test(k))) continue;
-          var a = jp(localStorage.getItem(k));
-          if (!Array.isArray(a)) continue;
-          var hit = a.filter(inR);
-          if (hit.length) { found[k] = hit; n += hit.length; }
-        }
-        var pend = Object.keys(pRead());
-        if (!n && !pend.length) return;
-        var nm = "";
-        try { nm = sessionStorage.getItem("rb2-session-name") || ""; } catch (e) {}
-        var ref = col.doc("rescue__" + DEV);
-        ref.get().then(function (doc) {
-          /* pehle wali copy bhi rakho - kuch kam na ho */
-          var old = {}; try { old = JSON.parse((doc.exists && doc.data().v) || "{}").items || {}; } catch (e) {}
-          Object.keys(old).forEach(function (k) {
-            var have = {}; (found[k] || []).forEach(function (x) { have[String(x.id)] = 1; });
-            (old[k] || []).forEach(function (x) { if (x && !have[String(x.id)]) { (found[k] = found[k] || []).push(x); n++; } });
-          });
-          return ref.set({ v: JSON.stringify({ items: found, pending: pend, name: nm, ua: String(navigator.userAgent || "").slice(0, 150) }), dev: DEV, at: Date.now(), n: n });
-        }).catch(function () {});
-      } catch (e) {}
-    })();
-
     function sendNow(k) {
       /* cloud par bhejne se pehle cloud ki taaza halat parho; agar beech mein kisi aur phone ne
          isi list mein entry ki ho to dono mila kar bhejo - kisi ki entry na mite (pehle seedha likh deta tha) */
@@ -442,7 +522,6 @@
       var changed = 0;
       snap.docChanges().forEach(function (ch) {
         if (ch.type === "removed") return;
-        if (ch.doc.id.indexOf("rescue__") === 0) return; /* dhoondne wali copy - app ke data mein nahi */
         var d = ch.doc.data() || {};
         if (d.dev === DEV) return;
         if (typeof d.v !== "string") return;
@@ -471,6 +550,7 @@
         var fl = flushPending();
         pendingBadge();
         setTimeout(checkGone, 25000);
+        setTimeout(function () { try { recoverOnce(); } catch (e) {} }, 6000);
         if (changed) {
           /* pending cloud par bhej kar phir reload (zyada se zyada 5 second intezar) */
           Promise.race([fl, new Promise(function (ok) { setTimeout(ok, 5000); })]).then(function () { if (shownEarly) refresh(); else location.reload(); });

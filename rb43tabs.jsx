@@ -729,7 +729,7 @@ function RbChhatFotEdit(p) {
   );
 }
 function rbMoney2(n) { return (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 }); }
-function BillsTab(p) { var t = p.t, sales = p.sales, gatePasses = p.gatePasses, onOpen = p.onOpen, onMakeGatePass = p.onMakeGatePass, onViewGatePass = p.onViewGatePass, canSeeSummary = p.canSeeSummary; var role = p.role, onVerifyBill = p.onVerifyBill; var a = React.useState("all"), filter = a[0], setFilter = a[1]; var lg = React.useState(null), ledgerFor = lg[0], setLedgerFor = lg[1]; var b = React.useState(""), query = b[0], setQuery = b[1]; var gatePassEntryBySale = {}, gpListBySale = {}; gatePasses.forEach(function (g) { if (g.saleId) (gpListBySale[g.saleId] = gpListBySale[g.saleId] || []).push(g); }); Object.keys(gpListBySale).forEach(function (k) { gpListBySale[k].sort(function (a, b) { return (Number(a.trip) || 1) - (Number(b.trip) || 1); }); gatePassEntryBySale[k] = rbGpCombined(gpListBySale[k]); }); function needsGatePass(s) { return !s.isOpening && s.type !== "cash" && (!gatePassEntryBySale[s.id] || rbChhatGpPending(s, gpListBySale[s.id])); } var filtered = sales.filter(function (s) { if (filter === "missing" && !needsGatePass(s)) return false; if (query && String(s.customerName).toLowerCase().indexOf(query.toLowerCase()) < 0) return false; return true; }); var rbSn = function (x) { var n = parseInt(String(x.serial == null ? "" : x.serial).replace(/[^0-9]/g, ""), 10); return isNaN(n) ? -1 : n; }; var realF = filtered.filter(function (x) { return !x.isOpening; }).sort(function (m, n) { return (rbSn(n) - rbSn(m)) || String(n.date || "").localeCompare(String(m.date || "")); }); var openF = filtered.filter(function (x) { return x.isOpening; }); var showGaps = filter === "all" && !query; var listed = []; var gapLeft = 500; realF.forEach(function (x, i) { listed.push(x); var nx = realF[i + 1]; if (!showGaps || !nx) return; var a1 = rbSn(x), b1 = rbSn(nx); if (a1 < 0 || b1 < 0) return; for (var g = a1 - 1; g > b1 && gapLeft > 0; g--) { listed.push({ id: "__gap" + g, __gap: true, serial: g }); gapLeft--; } }); filtered = listed.concat(openF); return ( <div style={{ padding: "14px 14px 4px" }}> {canSeeSummary ? <BillsSummaryCard t={t} sales={sales} onOpenCustomer={setLedgerFor} /> : null} <div style={{ position: "relative", marginBottom: 10 }}> <span style={{ position: "absolute", left: 12, top: 11, color: TC.concrete }}><Ico name="search" size={15} /></span> <input value={query} onChange={function (e) { setQuery(e.target.value); }} placeholder={t("searchCustomer")} style={Object.assign({}, rbInput(), { background: TC.appBg2, color: TC.cream, border: "1.5px solid #3A362C", paddingInlineStart: 34 })} /> </div> <div style={{ display: "flex", gap: 8, marginBottom: 12 }}> {[["all", t("allSales")], ["missing", t("makeGatePass")]].map(function (o) { var id = o[0], label = o[1], on = filter === id; return ( <button key={id} onClick={function () { setFilter(id); }} style={{ padding: "6px 14px", borderRadius: 20, border: "1.5px solid " + (on ? TC.amber : "#3A362C"), background: on ? TC.amber : "transparent", color: on ? TC.ink : "#A39C8A", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{label}</button> ); })} </div> {filtered.length === 0 ? ( <EmptyState icon={<Ico name="history" size={28} color={TC.concrete} />} text={sales.length === 0 ? t("noBills") : t("searchNoResults")} /> ) : ( <div style={{ display: "flex", flexDirection: "column", gap: 8 }}> {filtered.map(function (s) { if (s.__gap) return ( <div key={s.id} onClick={p.onFillGap ? function () { p.onFillGap(s.serial); } : undefined} style={{ border: "1.5px dashed #5A5446", borderRadius: 8, padding: "8px 10px 8px 14px", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, cursor: p.onFillGap ? "pointer" : "default" }}> <span style={{ fontSize: 13, fontWeight: 800, color: "#A39C8A" }}>#{s.serial} <span style={{ fontSize: 11, fontWeight: 600 }}>khali</span></span> {p.onFillGap ? <button onClick={function (ev) { ev.stopPropagation(); p.onFillGap(s.serial); }} style={{ padding: "7px 12px", borderRadius: 7, border: "none", background: TC.amber, color: TC.ink, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Bill add karein</button> : null} </div> ); var missing = needsGatePass(s); var passEntry = gatePassEntryBySale[s.id]; var gpList = gpListBySale[s.id] || []; var gpPend = passEntry ? rbGpPending(s, gpList) : []; var zeroBill = !s.isOpening && !(Number(s.totalBill) > 0); var gpDiff = (role === "admin" && !s.isOpening) ? gpExtraOverBill(s, passEntry) : []; var fc = (role === "admin") ? rbFotCheck(s, gpList, p.returnLog, p.siteWaste) : null; var billVerified = !!s.verified; var gpOk = billVerified || !!(passEntry && passEntry.verified); var gpExtra = (gpDiff.length > 0 && !gpOk) ? gpDiff : []; return ( <div key={s.id} style={{ background: TC.paper, borderRadius: 8, padding: "12px 14px" }}> <div onClick={function () { if (!s.isOpening) onOpen(s); }} style={{ display: "flex", justifyContent: "space-between", cursor: s.isOpening ? "default" : "pointer" }}> <div> <div style={{ display: "flex", alignItems: "center", gap: 6 }}> <span style={{ fontSize: 16.5, fontWeight: 800, color: TC.ink }}>{s.customerName}<RbSupFix coll="sales" item={s} label={"Bill #" + (s.serial || "") + " - " + (s.customerName || "")} onEditClick={s.isOpening ? null : function () { window.rbSuperApi.editBill(s); }} /></span> {missing ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.amber, color: TC.ink }}>{t("makeGatePass")}</span> ) : null} {gpExtra.length > 0 ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.stamp, color: TC.cream }}>{t("gpMoreThanBill")}</span> ) : null} {billVerified ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.success, color: TC.cream }}>{t("gpVerifiedTag")}</span> ) : null} {zeroBill ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.stamp, color: TC.cream }}>{t("zeroBillTag")}</span> ) : null} {s.isOpening ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.slab, color: TC.cream }}>{t("openingTag")}</span> ) : null} </div> <div style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}> {s.isOpening ? (t("openingTag") + " · " + rbDate(s.date)) : ("#" + s.serial + " · " + rbDate(s.date) + " · " + (s.type === "cash" ? t("cashSale") : t("customizedSale")))} </div> {gpExtra.length > 0 ? ( <div style={{ marginTop: 4 }}> {gpExtra.map(function (x) { return ( <div key={x.category + x.variant} style={{ fontSize: 10, color: TC.stamp, fontWeight: 600 }}>{variantLabel(t, x.category, x.variant)} — {t("gpVsBill")} {x.bill} / {t("gpVsGate")} {x.gp}</div> ); })} </div> ) : null} </div> <div style={{ textAlign: "end" }}> <div className="rb-mono" style={{ fontSize: 13, fontWeight: 700, color: TC.ink }}>Rs {rbMoney(s.totalBill || 0)}</div> <div style={{ fontSize: 10, color: (s.dues || 0) > 0 ? TC.stamp : TC.success, marginTop: 2 }}>{(s.dues || 0) > 0 ? t("due") : t("paid")}</div> </div> </div> {(!s.isOpening && passEntry && p.siteWaste) ? (function () { var sw = p.siteWaste.filter(function (w) { return w.saleId === s.id; }); if (!sw.length) return null; var m = {}; sw.forEach(function (w) { var k = variantLabel(t, w.category, w.variant); m[k] = (m[k] || 0) + (Number(w.qty) || 0); }); return ( <div style={{ marginTop: 6, fontSize: 10.5, color: TC.stamp, fontWeight: 600 }}>{t("siteWasteDone")}: {Object.keys(m).map(function (k) { return k + " " + m[k]; }).join(" · ")}</div> ); })() : null} {(!s.isOpening && passEntry && p.onSiteWaste) ? ( <button onClick={function () { p.onSiteWaste(s, passEntry); }} style={{ marginTop: 9, width: "100%", padding: "8px", borderRadius: 6, border: "none", background: TC.stamp, color: TC.cream, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="trash" size={13} /> {t("siteWaste")}</button> ) : null} {(!s.isOpening && gpList.length > 1) ? ( <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 9 }}> {gpList.map(function (g) { return ( <button key={g.id} onClick={function () { onViewGatePass(s, g); }} style={{ flex: "1 1 45%", padding: "7px 6px", borderRadius: 6, border: "1.5px solid " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Ico name="truck" size={12} /> #{rbGpNo(g, s.serial)} · {rbDate(g.date)}</button> ); })} </div> ) : null} {s.isOpening ? null : passEntry ? ( <div style={{ display: "flex", gap: 8 }}> {gpList.length <= 1 ? <button onClick={function () { onViewGatePass(s, gpList[0] || passEntry); }} style={{ marginTop: 9, flex: 1, padding: "8px", borderRadius: 6, border: "1.5px solid " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="truck" size={13} /> {t("viewGatePass")}</button> : null} {p.onGpReturn ? ( <button onClick={function () { p.onGpReturn(s, passEntry); }} style={{ marginTop: 9, flex: 1, padding: "8px", borderRadius: 6, border: "1.5px solid " + TC.stamp, background: "transparent", color: TC.stamp, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="arrowleft" size={13} /> {t("gpReturn")}</button> ) : null} </div> ) : ( <button onClick={function () { onMakeGatePass(s); }} style={{ marginTop: 9, width: "100%", padding: "8px", borderRadius: 6, border: "1.5px solid " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="truck" size={13} /> {t("makeGatePass")}</button> )} {(!s.isOpening && passEntry && rbChhatGpPending(s, gpList)) ? ( <button onClick={function () { onMakeGatePass(s); }} style={{ marginTop: 9, width: "100%", padding: "8px", borderRadius: 6, border: "none", background: TC.amber, color: TC.ink, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="truck" size={13} /> {t("makeGatePass")} (Room / Chhat baqaya)</button> ) : null} {(!s.isOpening && passEntry && gpPend.length > 0) ? ( <div style={{ marginTop: 7, fontSize: 10.5, color: TC.amber, fontWeight: 700 }}>{t("gpPendingLbl")}: {gpPend.map(function (x) { return variantLabel(t, x.category, x.variant) + " " + x.qty; }).join(" · ")}</div> ) : null} {(!s.isOpening && passEntry && p.onMoreGatePass) ? ( <button onClick={function () { p.onMoreGatePass(s, gpList); }} style={{ marginTop: 8, width: "100%", padding: "8px", borderRadius: 6, border: "1.5px dashed " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="plus" size={13} /> {t("gpMore")}</button> ) : null} {fc ? ( <div style={{ marginTop: 8, padding: "7px 9px", borderRadius: 6, background: fc.ok ? "rgba(74,124,89,0.12)" : "rgba(192,57,43,0.12)", border: "1px solid " + (fc.ok ? TC.success : TC.stamp), fontSize: 11, color: TC.ink }}> <div style={{ display: "flex", justifyContent: "space-between" }}><span>Bill fotwari</span><b className="rb-mono">{fc.bill} sq ft</b></div> <div style={{ display: "flex", justifyContent: "space-between" }}><span>Labour (chhat ki slab) fotwari</span><b className="rb-mono">{fc.labour} sq ft</b></div> <div style={{ display: "flex", justifyContent: "space-between", color: fc.ok ? TC.success : TC.stamp, fontWeight: 700 }}><span>{fc.ok ? "Farq (slab kam - theek)" : "Labour fot bill se ziada!"}</span><b className="rb-mono">{Math.abs(fc.diff)} sq ft</b></div> </div> ) : null} {(role === "admin" && !billVerified && onVerifyBill && !s.isOpening) ? ( (fc && !fc.ok) ? ( <button disabled style={{ marginTop: 8, width: "100%", padding: "9px", borderRadius: 6, border: "none", background: "#7A3A30", color: TC.cream, fontSize: 11.5, fontWeight: 700, cursor: "not-allowed" }}>Verify nahi ho sakta — labour fot bill se ziada</button> ) : ( <button onClick={function () { onVerifyBill(s); }} style={{ marginTop: 8, width: "100%", padding: "9px", borderRadius: 6, border: "none", background: TC.success, color: TC.cream, fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}>{t("verifyGp")}</button> ) ) : null} </div> ); })} </div> )} {ledgerFor ? ( <CustomerLedgerModal t={t} name={ledgerFor} sales={sales.filter(function (x) { return String(x.customerName || "").trim().toLowerCase() === String(ledgerFor).trim().toLowerCase(); })} onOpen={function (x) { setLedgerFor(null); onOpen(x); }} onClose={function () { setLedgerFor(null); }} /> ) : null} </div> ); } /* ---------- Stock page: khoobsurat design ke chhote hisse (sirf shakal, hisaab wahi) ---------- */
+function BillsTab(p) { var t = p.t, sales = p.sales, gatePasses = p.gatePasses, onOpen = p.onOpen, onMakeGatePass = p.onMakeGatePass, onViewGatePass = p.onViewGatePass, canSeeSummary = p.canSeeSummary; var role = p.role, onVerifyBill = p.onVerifyBill; var a = React.useState("all"), filter = a[0], setFilter = a[1]; var lg = React.useState(null), ledgerFor = lg[0], setLedgerFor = lg[1]; var b = React.useState(""), query = b[0], setQuery = b[1]; var gatePassEntryBySale = {}, gpListBySale = {}; gatePasses.forEach(function (g) { if (g.saleId) (gpListBySale[g.saleId] = gpListBySale[g.saleId] || []).push(g); }); Object.keys(gpListBySale).forEach(function (k) { gpListBySale[k].sort(function (a, b) { return (Number(a.trip) || 1) - (Number(b.trip) || 1); }); gatePassEntryBySale[k] = rbGpCombined(gpListBySale[k]); }); function needsGatePass(s) { return !s.isOpening && s.type !== "cash" && (!gatePassEntryBySale[s.id] || rbChhatGpPending(s, gpListBySale[s.id])); } var filtered = sales.filter(function (s) { if (filter === "missing" && !needsGatePass(s)) return false; if (query && String(s.customerName).toLowerCase().indexOf(query.toLowerCase()) < 0) return false; return true; }); var rbSn = function (x) { var n = parseInt(String(x.serial == null ? "" : x.serial).replace(/[^0-9]/g, ""), 10); return isNaN(n) ? -1 : n; }; var realF = filtered.filter(function (x) { return !x.isOpening; }).sort(function (m, n) { return (rbSn(n) - rbSn(m)) || String(n.date || "").localeCompare(String(m.date || "")); }); var openF = filtered.filter(function (x) { return x.isOpening; }); var showGaps = filter === "all" && !query; var listed = []; var gapLeft = 500; realF.forEach(function (x, i) { listed.push(x); var nx = realF[i + 1]; if (!showGaps || !nx) return; var a1 = rbSn(x), b1 = rbSn(nx); if (a1 < 0 || b1 < 0) return; for (var g = a1 - 1; g > b1 && gapLeft > 0; g--) { listed.push({ id: "__gap" + g, __gap: true, serial: g }); gapLeft--; } }); filtered = listed.concat(openF); return ( <div style={{ padding: "14px 14px 4px" }}> {canSeeSummary ? <BillsSummaryCard t={t} sales={sales} onOpenCustomer={setLedgerFor} /> : null} <div style={{ position: "relative", marginBottom: 10 }}> <span style={{ position: "absolute", left: 12, top: 11, color: TC.concrete }}><Ico name="search" size={15} /></span> <input value={query} onChange={function (e) { setQuery(e.target.value); }} placeholder={t("searchCustomer")} style={Object.assign({}, rbInput(), { background: TC.appBg2, color: TC.cream, border: "1.5px solid #3A362C", paddingInlineStart: 34 })} /> </div> <div style={{ display: "flex", gap: 8, marginBottom: 12 }}> {[["all", t("allSales")], ["missing", t("makeGatePass")]].map(function (o) { var id = o[0], label = o[1], on = filter === id; return ( <button key={id} onClick={function () { setFilter(id); }} style={{ padding: "6px 14px", borderRadius: 20, border: "1.5px solid " + (on ? TC.amber : "#3A362C"), background: on ? TC.amber : "transparent", color: on ? TC.ink : "#A39C8A", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{label}</button> ); })} </div> {filtered.length === 0 ? ( <EmptyState icon={<Ico name="history" size={28} color={TC.concrete} />} text={sales.length === 0 ? t("noBills") : t("searchNoResults")} /> ) : ( <div style={{ display: "flex", flexDirection: "column", gap: 8 }}> {filtered.map(function (s) { if (s.__gap) return ( <div key={s.id} onClick={p.onFillGap ? function () { p.onFillGap(s.serial); } : undefined} style={{ border: "1.5px dashed #5A5446", borderRadius: 8, padding: "8px 10px 8px 14px", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, cursor: p.onFillGap ? "pointer" : "default" }}> <span style={{ fontSize: 13, fontWeight: 800, color: "#A39C8A" }}>#{s.serial} <span style={{ fontSize: 11, fontWeight: 600 }}>khali</span></span> {p.onFillGap ? <button onClick={function (ev) { ev.stopPropagation(); p.onFillGap(s.serial); }} style={{ padding: "7px 12px", borderRadius: 7, border: "none", background: TC.amber, color: TC.ink, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Bill add karein</button> : null} </div> ); var missing = needsGatePass(s); var passEntry = gatePassEntryBySale[s.id]; var gpList = gpListBySale[s.id] || []; var gpPend = passEntry ? rbGpPending(s, gpList) : []; var zeroBill = !s.isOpening && !(Number(s.totalBill) > 0); var gpDiff = (role === "admin" && !s.isOpening) ? gpExtraOverBill(s, passEntry) : []; var fc = (role === "admin") ? rbFotCheck(s, gpList, p.returnLog, p.siteWaste) : null; var billVerified = !!s.verified; var gpOk = billVerified || !!(passEntry && passEntry.verified); var gpExtra = (gpDiff.length > 0 && !gpOk) ? gpDiff : []; return ( <div key={s.id} style={{ background: TC.paper, borderRadius: 8, padding: "12px 14px" }}> <div onClick={function () { if (!s.isOpening) onOpen(s); }} style={{ display: "flex", justifyContent: "space-between", cursor: s.isOpening ? "default" : "pointer" }}> <div> <div style={{ display: "flex", alignItems: "center", gap: 6 }}> <span style={{ fontSize: 16.5, fontWeight: 800, color: TC.ink }}>{s.customerName}<RbSupFix coll="sales" item={s} label={"Bill #" + (s.serial || "") + " - " + (s.customerName || "")} onEditClick={s.isOpening ? null : function () { window.rbSuperApi.editBill(s); }} /></span> {missing ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.amber, color: TC.ink }}>{t("makeGatePass")}</span> ) : null} {gpExtra.length > 0 ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.stamp, color: TC.cream }}>{t("gpMoreThanBill")}</span> ) : null} {billVerified ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.success, color: TC.cream }}>{t("gpVerifiedTag")}</span> ) : null} {zeroBill ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.stamp, color: TC.cream }}>{t("zeroBillTag")}</span> ) : null} {s.isOpening ? ( <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", background: TC.slab, color: TC.cream }}>{t("openingTag")}</span> ) : null} </div> <div style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}> {s.isOpening ? (t("openingTag") + " · " + rbDate(s.date)) : ("#" + s.serial + " · " + rbDate(s.date) + " · " + (s.type === "cash" ? t("cashSale") : t("customizedSale")))} </div> {gpExtra.length > 0 ? ( <div style={{ marginTop: 4 }}> {gpExtra.map(function (x) { return ( <div key={x.category + x.variant} style={{ fontSize: 10, color: TC.stamp, fontWeight: 600 }}>{variantLabel(t, x.category, x.variant)} — {t("gpVsBill")} {x.bill} / {t("gpVsGate")} {x.gp}</div> ); })} </div> ) : null} </div> <div style={{ textAlign: "end", flexShrink: 0, paddingInlineStart: 8 }}> {[["Total", s.isOpening ? null : Number(s.totalBill) || 0, TC.ink], ["Wasooli", s.isOpening ? null : Number(s.advance) || 0, TC.success], ["Baqaya", Number(s.dues) || 0, (Number(s.dues) || 0) > 0 ? TC.stamp : TC.success]].map(function (r) { if (r[1] === null) return null; return ( <div key={r[0]} style={{ display: "flex", justifyContent: "flex-end", alignItems: "baseline", gap: 6, lineHeight: 1.35 }}> <span style={{ fontSize: 10, color: TC.inkSoft, fontWeight: 700 }}>{r[0]}</span> <span className="rb-mono" style={{ fontSize: 12.5, fontWeight: 800, color: r[2], whiteSpace: "nowrap" }}>Rs {rbMoney(r[1])}</span> </div> ); })} </div> </div> {(!s.isOpening && passEntry && p.siteWaste) ? (function () { var sw = p.siteWaste.filter(function (w) { return w.saleId === s.id; }); if (!sw.length) return null; var m = {}; sw.forEach(function (w) { var k = variantLabel(t, w.category, w.variant); m[k] = (m[k] || 0) + (Number(w.qty) || 0); }); return ( <div style={{ marginTop: 6, fontSize: 10.5, color: TC.stamp, fontWeight: 600 }}>{t("siteWasteDone")}: {Object.keys(m).map(function (k) { return k + " " + m[k]; }).join(" · ")}</div> ); })() : null} {(!s.isOpening && passEntry && p.onSiteWaste) ? ( <button onClick={function () { p.onSiteWaste(s, passEntry); }} style={{ marginTop: 9, width: "100%", padding: "8px", borderRadius: 6, border: "none", background: TC.stamp, color: TC.cream, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="trash" size={13} /> {t("siteWaste")}</button> ) : null} {(!s.isOpening && gpList.length > 1) ? ( <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 9 }}> {gpList.map(function (g) { return ( <button key={g.id} onClick={function () { onViewGatePass(s, g); }} style={{ flex: "1 1 45%", padding: "7px 6px", borderRadius: 6, border: "1.5px solid " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Ico name="truck" size={12} /> #{rbGpNo(g, s.serial)} · {rbDate(g.date)}</button> ); })} </div> ) : null} {s.isOpening ? null : passEntry ? ( <div style={{ display: "flex", gap: 8 }}> {gpList.length <= 1 ? <button onClick={function () { onViewGatePass(s, gpList[0] || passEntry); }} style={{ marginTop: 9, flex: 1, padding: "8px", borderRadius: 6, border: "1.5px solid " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="truck" size={13} /> {t("viewGatePass")}</button> : null} {p.onGpReturn ? ( <button onClick={function () { p.onGpReturn(s, passEntry); }} style={{ marginTop: 9, flex: 1, padding: "8px", borderRadius: 6, border: "1.5px solid " + TC.stamp, background: "transparent", color: TC.stamp, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="arrowleft" size={13} /> {t("gpReturn")}</button> ) : null} </div> ) : ( <button onClick={function () { onMakeGatePass(s); }} style={{ marginTop: 9, width: "100%", padding: "8px", borderRadius: 6, border: "1.5px solid " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="truck" size={13} /> {t("makeGatePass")}</button> )} {(!s.isOpening && passEntry && rbChhatGpPending(s, gpList)) ? ( <button onClick={function () { onMakeGatePass(s); }} style={{ marginTop: 9, width: "100%", padding: "8px", borderRadius: 6, border: "none", background: TC.amber, color: TC.ink, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="truck" size={13} /> {t("makeGatePass")} (Room / Chhat baqaya)</button> ) : null} {(!s.isOpening && passEntry && gpPend.length > 0) ? ( <div style={{ marginTop: 7, fontSize: 10.5, color: TC.amber, fontWeight: 700 }}>{t("gpPendingLbl")}: {gpPend.map(function (x) { return variantLabel(t, x.category, x.variant) + " " + x.qty; }).join(" · ")}</div> ) : null} {(!s.isOpening && passEntry && p.onMoreGatePass) ? ( <button onClick={function () { p.onMoreGatePass(s, gpList); }} style={{ marginTop: 8, width: "100%", padding: "8px", borderRadius: 6, border: "1.5px dashed " + TC.slab, background: "transparent", color: TC.slab, fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Ico name="plus" size={13} /> {t("gpMore")}</button> ) : null} {fc ? ( <div style={{ marginTop: 8, padding: "7px 9px", borderRadius: 6, background: fc.ok ? "rgba(74,124,89,0.12)" : "rgba(192,57,43,0.12)", border: "1px solid " + (fc.ok ? TC.success : TC.stamp), fontSize: 11, color: TC.ink }}> <div style={{ display: "flex", justifyContent: "space-between" }}><span>Bill fotwari</span><b className="rb-mono">{fc.bill} sq ft</b></div> <div style={{ display: "flex", justifyContent: "space-between" }}><span>Labour (chhat ki slab) fotwari</span><b className="rb-mono">{fc.labour} sq ft</b></div> <div style={{ display: "flex", justifyContent: "space-between", color: fc.ok ? TC.success : TC.stamp, fontWeight: 700 }}><span>{fc.ok ? "Farq (slab kam - theek)" : "Labour fot bill se ziada!"}</span><b className="rb-mono">{Math.abs(fc.diff)} sq ft</b></div> </div> ) : null} {(role === "admin" && !billVerified && onVerifyBill && !s.isOpening) ? ( (fc && !fc.ok) ? ( <button disabled style={{ marginTop: 8, width: "100%", padding: "9px", borderRadius: 6, border: "none", background: "#7A3A30", color: TC.cream, fontSize: 11.5, fontWeight: 700, cursor: "not-allowed" }}>Verify nahi ho sakta — labour fot bill se ziada</button> ) : ( <button onClick={function () { onVerifyBill(s); }} style={{ marginTop: 8, width: "100%", padding: "9px", borderRadius: 6, border: "none", background: TC.success, color: TC.cream, fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}>{t("verifyGp")}</button> ) ) : null} </div> ); })} </div> )} {ledgerFor ? ( <CustomerLedgerModal t={t} name={ledgerFor} sales={sales.filter(function (x) { return String(x.customerName || "").trim().toLowerCase() === String(ledgerFor).trim().toLowerCase(); })} onOpen={function (x) { setLedgerFor(null); onOpen(x); }} onClose={function () { setLedgerFor(null); }} /> ) : null} </div> ); } /* ---------- Stock page: khoobsurat design ke chhote hisse (sirf shakal, hisaab wahi) ---------- */
 function rbStColor(n) { return n > 0 ? TC.success : (n < 0 ? TC.stamp : TC.inkSoft); }
 function RbStCard(p) {
   var ac = p.accent || TC.amber;
@@ -3309,12 +3309,23 @@ function PaymentsSummaryCard(p) {
   var all = [];
   sales.forEach(function (s) {
     (s.payments || []).forEach(function (pay) {
+      /* advance receipt se laga paisa: naqad advance wale din aa chuka (neeche), yahan dobara nahi */
+      if (pay.fromAdvance) return;
+      var by = pay.by || s.createdBy, byN = pay.byName || (pay.by ? "" : s.createdByName);
       if (isUser) {
-        if (pay.fromAdvance || (pay.by || s.createdBy) !== "accountant") return;
-        if (meN && pay.byName && rbNm(pay.byName) !== meN) return;
+        if (by !== "accountant") return;
+        if (meN && byN && rbNm(byN) !== meN) return;
       }
-      all.push({ id: pay.id, amount: pay.amount, date: pay.date, customerName: s.customerName, serial: s.serial });
+      all.push({ id: pay.id, amount: pay.amount, date: pay.date, customerName: s.customerName, serial: s.serial, who: rbWhoLabel(by, byN) });
     });
+  });
+  /* advance: jis din liya usi din, jis ne liya us ke naam ke saath */
+  (p.advances || []).forEach(function (x) {
+    if (isUser) {
+      if ((x.by || "admin") !== "accountant") return;
+      if (meN && x.byName && rbNm(x.byName) !== meN) return;
+    }
+    all.push({ id: "adv" + x.id, amount: x.amount, date: x.date, customerName: x.name, adv: "Advance #" + (x.no || "-"), who: rbWhoLabel(x.by, x.byName) });
   });
   var filtered = all.filter(function (x) { return inDateRange(x.date, r.from, r.to); });
   var total = filtered.reduce(function (s, x) { return s + Number(x.amount || 0); }, 0);
@@ -3332,7 +3343,7 @@ function PaymentsSummaryCard(p) {
           {sorted.map(function (x, i) {
             return (
               <div key={x.id || i} style={{ display: "flex", justifyContent: "space-between", fontSize: 11, padding: "3px 0", color: TC.inkSoft }}>
-                <span>{rbDate(x.date)} · {x.customerName}</span>
+                <span>{rbDate(x.date)} · {x.customerName}{x.adv ? <b style={{ color: "#1E6B33" }}>{" · " + x.adv}</b> : null}{x.who && x.who !== "-" ? " · " + x.who : ""}</span>
                 <span className="rb-mono" style={{ fontWeight: 700, color: TC.success }}>Rs {rbMoney(x.amount)}</span>
               </div>
             );
@@ -3680,8 +3691,8 @@ function DuesTab(p) {
           </div>
         );
       })()}
-      {dView === "advance" ? <RbAdvanceView t={t} advances={p.advances || []} sales={sales} onAdd={p.onAddAdvance} onReturn={p.onReturnAdvance} /> : dView === "customers" ? <CustomerListView t={t} sales={sales} /> : (<React.Fragment>
-      <PaymentsSummaryCard t={t} sales={sales} role={p.role} />
+      {dView === "advance" ? <RbAdvanceView t={t} advances={p.advances || []} sales={sales} onAdd={p.onAddAdvance} onReturn={p.onReturnAdvance} onApply={p.onApplyAdvance} /> : dView === "customers" ? <CustomerListView t={t} sales={sales} /> : (<React.Fragment>
+      <PaymentsSummaryCard t={t} sales={sales} advances={p.advances || []} role={p.role} />
       {p.onAddOpening ? (
         <button onClick={function () { setObOpen(true); }} style={{
           width: "100%", marginBottom: 10, padding: "10px", borderRadius: 8,
@@ -5087,6 +5098,7 @@ function SettingsTab(p) {
 
       <div style={{ background: TC.appBg2, borderRadius: 8, padding: 12, fontSize: 11.5, color: "#A39C8A" }}>{t("dataShared")}</div>
 
+      {role === "admin" && rbIsSuper() && p.superData ? <RbLostWasooli d={p.superData} log={p.activityLog} /> : null}
       {role === "admin" && rbIsSuper() && p.superData ? <RbSuperRecords d={p.superData} /> : null}
       {role === "admin" && rbIsSuper() && p.superData ? <RbSuperTrash d={p.superData} /> : null}
       {role === "admin" && rbIsSuper() ? <RbSuperDataTools onClear={onClear} /> : null}
@@ -5094,6 +5106,83 @@ function SettingsTab(p) {
   );
 }
 
+/* ---------- Super Admin: gum hui wasooli - Activity log mein likhi hai magar kisi bill mein nahi ---------- */
+function rbParseWasooliLog(e) {
+  if (!e || e.type !== "payment_collected") return null;
+  var amt = Number(e.amount);
+  var nm = String(e.detail || "");
+  var m = nm.match(/^(.*?)\s+—\s+Rs\s+([0-9,\.]+)\s*$/);
+  if (!(amt > 0) && m) amt = Number(String(m[2]).replace(/,/g, "")) || 0;
+  if (!(amt > 0)) return null;
+  return { id: e.id, name: m ? m[1].trim() : nm, amount: amt, date: e.payDate || e.date, at: e.createdAt || "", role: e.role, byName: e.byName || "", saleId: e.saleId || "", serial: e.serial };
+}
+function RbLostWasooli(p) {
+  var d = p.d;
+  var op = React.useState(false), open = op[0], setOpen = op[1];
+  var pk = React.useState({}), pick = pk[0], setPick = pk[1];
+  var sales = (d.colls && d.colls.sales && d.colls.sales.list) || [];
+  var people = rbMakeBooks().filter(function (b) { return b.name; });
+  var lost = React.useMemo(function () {
+    var logs = (p.log || []).map(rbParseWasooliLog).filter(Boolean);
+    /* har customer + raqam: log mein kitni dafa, bill mein kitni dafa */
+    var have = {};
+    sales.forEach(function (s) { (s.payments || []).forEach(function (py) { if (py.fromAdvance || !(Number(py.amount) > 0)) return; var k = rbCustKey(s.customerName) + "|" + Math.round(Number(py.amount)); (have[k] = have[k] || []).push(py); }); });
+    var out = [];
+    logs.slice().sort(function (m, n) { return String(m.at).localeCompare(String(n.at)); }).forEach(function (x) {
+      var k = rbCustKey(x.name) + "|" + Math.round(x.amount);
+      if (have[k] && have[k].length) { have[k].shift(); return; }
+      out.push(x);
+    });
+    return out.reverse();
+  }, [p.log, sales]);
+  function billsOf(x) { var k = rbCustKey(x.name); return sales.filter(function (s) { return !s.isOpening && rbCustKey(s.customerName) === k; }).sort(function (m, n) { return (Number(n.serial) || 0) - (Number(m.serial) || 0); }); }
+  function restore(x, saleId, who) {
+    var s0 = null; sales.forEach(function (s) { if (s.id === saleId) s0 = s; }); if (!s0) return;
+    var bk = null; people.forEach(function (b) { if (b.key === who) bk = b; });
+    var pay = { id: "rw" + x.id, amount: x.amount, discount: 0, date: x.date, by: bk ? bk.role : (x.role || "admin"), byName: bk ? bk.name : x.byName, note: "Wapas lai gayi (gum hui wasooli)" };
+    if ((s0.payments || []).some(function (py) { return py.id === pay.id; })) return;
+    var tb = Number(s0.totalBill) || 0, na = Math.min(tb, (Number(s0.advance) || 0) + x.amount);
+    if (!window.confirm("Bill #" + s0.serial + " (" + s0.customerName + ") mein Rs " + rbMoney(x.amount) + " wasooli (" + rbDate(x.date) + ", " + (pay.byName || "") + ") wapas daalein?")) return;
+    d.onSave("sales", Object.assign({}, s0, { payments: (s0.payments || []).concat([pay]), advance: na, dues: Math.max(0, tb - na), paidInFull: tb - na <= 0 }));
+  }
+  var box = { background: TC.appBg2, border: "1.5px solid " + TC.stamp, borderRadius: 10, padding: 12, marginBottom: 12 };
+  var sel = { width: "100%", padding: "8px", borderRadius: 7, border: "1.5px solid #3A362C", background: TC.paper, color: TC.ink, fontSize: 12.5, marginTop: 6 };
+  return (
+    <div style={box}>
+      <div onClick={function () { setOpen(!open); }} style={{ fontSize: 12.5, color: TC.cream, fontWeight: 700, cursor: "pointer" }}>{open ? "▾" : "▸"} Gum hui wasooli ({lost.length}) - Activity log mein hai, bill mein nahi</div>
+      {open ? (
+        <div style={{ marginTop: 8 }}>
+          <div style={{ fontSize: 11, color: "#A39C8A", marginBottom: 8 }}>Jo wasooli kisi ne ki (Activity log mein likhi) magar kisi bill mein nazar nahi aati. Bill aur bande ka naam chun kar "Wapas daalein" dabayein. Agar ye wasooli jaan boojh kar delete ki gayi thi to isay chhor dein.</div>
+          {lost.length === 0 ? <div style={{ fontSize: 12, color: "#9FBE8A" }}>Koi gum hui wasooli nahi mili</div> : lost.map(function (x) {
+            var bl = billsOf(x), cur = pick[x.id] || {};
+            var saleId = cur.sale || x.saleId || (bl[0] ? bl[0].id : "");
+            var defWho = ""; people.forEach(function (b) { if (!defWho && x.byName && rbNm(b.name) === rbNm(x.byName)) defWho = b.key; });
+            var who = cur.who != null ? cur.who : defWho;
+            var ok = saleId && who;
+            return (
+              <div key={x.id} style={{ background: TC.paper, borderRadius: 8, padding: "9px 10px", marginBottom: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: TC.ink }}>{x.name}</span>
+                  <span className="rb-mono" style={{ fontSize: 13, fontWeight: 800, color: TC.stamp }}>Rs {rbMoney(x.amount)}</span>
+                </div>
+                <div style={{ fontSize: 10.5, color: TC.inkSoft }}>{rbDate(x.date)} · {x.role === "accountant" ? "User" : "Admin"}{x.byName ? " " + x.byName : ""}{x.serial ? " · bill #" + x.serial : ""}</div>
+                <select value={saleId} onChange={function (e) { var v = e.target.value; setPick(Object.assign({}, pick, { [x.id]: Object.assign({}, cur, { sale: v }) })); }} style={sel}>
+                  <option value="">- Bill chunein -</option>
+                  {bl.map(function (s) { return <option key={s.id} value={s.id}>{"#" + s.serial + " · " + rbDate(s.date) + " · baqaya Rs " + rbMoney(s.dues)}</option>; })}
+                </select>
+                <select value={who} onChange={function (e) { var v = e.target.value; setPick(Object.assign({}, pick, { [x.id]: Object.assign({}, cur, { who: v }) })); }} style={sel}>
+                  <option value="">- Wasooli kis ne ki -</option>
+                  {people.map(function (b) { return <option key={b.key} value={b.key}>{(b.role === "admin" ? "Admin " : "User ") + b.name}</option>; })}
+                </select>
+                <button disabled={!ok} onClick={function () { restore(x, saleId, who); }} style={{ width: "100%", marginTop: 8, padding: "8px", borderRadius: 7, border: "none", background: ok ? TC.success : "#4A4638", color: TC.cream, fontSize: 12.5, fontWeight: 700, cursor: ok ? "pointer" : "not-allowed" }}>Wapas daalein</button>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 /* ---------- Super Admin: sab records edit / delete, aur Recycle Bin ---------- */
 var RB_SUM_NAME = ["customerName", "name", "supplierName", "labourerName", "person", "head", "title", "variantLabel", "note"];
 var RB_SUM_AMT = ["total", "amount", "amt", "qty", "paid", "rate"];
@@ -5551,6 +5640,21 @@ function RbAdvanceView(p) {
   var e = React.useState(""), note = e[0], setNote = e[1];
   var f = React.useState("open"), filter = f[0], setFilter = f[1];
   var g = React.useState(""), q = g[0], setQ = g[1];
+  /* advance baad mein kisi bill mein lagana */
+  var ap = React.useState(""), applyFor = ap[0], setApplyFor = ap[1];
+  var ab = React.useState(""), apBill = ab[0], setApBill = ab[1];
+  var aa = React.useState(""), apAmt = aa[0], setApAmt = aa[1];
+  function dueBillsFor(x) {
+    var k = rbCustKey(x.name);
+    return (p.sales || []).filter(function (s) { return !s.isOpening && (Number(s.dues) || 0) > 0; })
+      .slice().sort(function (m, n) { var mm = rbCustKey(m.customerName) === k ? 0 : 1, nn = rbCustKey(n.customerName) === k ? 0 : 1; return (mm - nn) || ((Number(n.serial) || 0) - (Number(m.serial) || 0)); });
+  }
+  function openApply(x) {
+    if (applyFor === x.id) { setApplyFor(""); return; }
+    var bl = dueBillsFor(x), first = bl.length && rbCustKey(bl[0].customerName) === rbCustKey(x.name) ? bl[0] : null;
+    setApplyFor(x.id); setApBill(first ? first.id : "");
+    setApAmt(first ? String(Math.min(rbAdvLeftOf(x), Number(first.dues) || 0)) : "");
+  }
   var names = {}; (p.sales || []).forEach(function (x) { var n = String(x.customerName || "").trim(); if (n) names[n.toLowerCase()] = n; }); advances.forEach(function (x) { var n = String(x.name || "").trim(); if (n) names[n.toLowerCase()] = n; });
   var nameList = Object.keys(names).map(function (k) { return names[k]; }).sort();
   var totLeft = advances.reduce(function (n, x) { return n + Math.max(0, rbAdvLeftOf(x)); }, 0);
@@ -5627,7 +5731,8 @@ function RbAdvanceView(p) {
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 13.5, fontWeight: 700, color: TC.ink }}>{x.name}<RbSupFix coll="advances" item={x} label={"Advance receipt #" + x.no + " - " + x.name} /></div>
-                <div className="rb-mono" style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}>#{x.no} · {rbDate(x.date)}{x.mobile ? " · " + x.mobile : ""}{x.byName ? " · " + x.byName : ""}</div>
+                <div className="rb-mono" style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}>#{x.no} · {rbDate(x.date)}{x.mobile ? " · " + x.mobile : ""}</div>
+                <div style={{ fontSize: 11, color: TC.ink, fontWeight: 700, marginTop: 2 }}>Advance liya: {rbWhoLabel(x.by, x.byName)}</div>
                 {x.note ? <div style={{ fontSize: 10.5, color: TC.inkSoft }}>{x.note}</div> : null}
               </div>
               <div style={{ textAlign: "end" }}>
@@ -5636,7 +5741,35 @@ function RbAdvanceView(p) {
               </div>
             </div>
             <div style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 4 }}>Liya: Rs {rbMoney(x.amount)}{Number(x.used) ? " · bill mein laga: Rs " + rbMoney(x.used) : ""}{Number(x.returnedAmt) ? " · wapas diya: Rs " + rbMoney(x.returnedAmt) : ""}</div>
-            {left > 0 ? <button onClick={function () { reset(); setMode(x.id); window.scrollTo(0, 0); }} style={{ marginTop: 8, width: "100%", padding: "8px", borderRadius: 7, border: "1.5px solid " + TC.stamp, background: "transparent", color: TC.stamp, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>− Wapas dein</button> : null}
+            {(x.uses || []).length ? <div style={{ fontSize: 10.5, color: "#1E6B33", marginTop: 2 }}>{(x.uses || []).map(function (u) { return "Bill #" + (u.serial || "-") + " mein Rs " + rbMoney(u.amount) + " (" + rbDate(u.date) + ")"; }).join(" · ")}</div> : null}
+            {left > 0 ? (
+              <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                {p.onApply ? <button onClick={function () { openApply(x); }} style={{ flex: 1, padding: "8px", borderRadius: 7, border: "1.5px solid " + TC.garden, background: applyFor === x.id ? TC.garden : "transparent", color: applyFor === x.id ? TC.cream : TC.garden, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Bill mein lagayein</button> : null}
+                <button onClick={function () { reset(); setMode(x.id); window.scrollTo(0, 0); }} style={{ flex: 1, padding: "8px", borderRadius: 7, border: "1.5px solid " + TC.stamp, background: "transparent", color: TC.stamp, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>− Wapas dein</button>
+              </div>
+            ) : null}
+            {applyFor === x.id && left > 0 ? (function () {
+              var bl = dueBillsFor(x), sel = null; bl.forEach(function (b0) { if (b0.id === apBill) sel = b0; });
+              var mx = sel ? Math.min(left, Number(sel.dues) || 0) : 0, n = Number(apAmt) || 0, ok = sel && n > 0 && n <= mx + 0.001;
+              return (
+                <div style={{ marginTop: 8, background: "#26301F", border: "1.5px solid " + TC.garden, borderRadius: 8, padding: 10 }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: TC.cream, marginBottom: 6 }}>Advance #{x.no} kis bill mein lagana hai?</div>
+                  {bl.length === 0 ? <div style={{ fontSize: 11.5, color: "#E6C875" }}>Koi baqaya wala bill nahi</div> : (
+                    <select value={apBill} onChange={function (ev) { var id = ev.target.value; setApBill(id); var b1 = null; bl.forEach(function (b0) { if (b0.id === id) b1 = b0; }); setApAmt(b1 ? String(Math.min(left, Number(b1.dues) || 0)) : ""); }} style={inS}>
+                      <option value="">- Bill chunein -</option>
+                      {bl.map(function (b0) { return <option key={b0.id} value={b0.id}>{"#" + b0.serial + " · " + (b0.customerName || "-") + " · " + rbDate(b0.date) + " · baqaya Rs " + rbMoney(b0.dues)}</option>; })}
+                    </select>
+                  )}
+                  {sel ? <input type="number" inputMode="decimal" value={apAmt} onChange={function (ev) { setApAmt(ev.target.value); }} placeholder="Kitna lagana hai (Rs)" style={Object.assign({}, inS, { fontSize: 16, fontWeight: 700 })} /> : null}
+                  {sel && n > mx + 0.001 ? <div style={{ fontSize: 11, color: "#F0A08A", marginBottom: 6 }}>Zyada se zyada Rs {rbMoney(mx)}</div> : null}
+                  <div style={{ fontSize: 10.5, color: "#A39C8A", marginBottom: 8 }}>Bill ka baqaya kam ho ga. Naqad raqam advance wale din ({rbDate(x.date)}) Day Book mein aa chuki, dobara nahi aaye gi.</div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button onClick={function () { setApplyFor(""); }} style={{ flex: 1, padding: 10, borderRadius: 8, border: "1.5px solid #3A362C", background: "transparent", color: "#A39C8A", fontWeight: 700, cursor: "pointer" }}>Cancel</button>
+                    <button disabled={!ok} onClick={function () { if (!window.confirm("Advance #" + x.no + " se Rs " + rbMoney(n) + " bill #" + sel.serial + " (" + (sel.customerName || "") + ") mein lagayein?")) return; if (p.onApply(x.id, sel.id, n)) setApplyFor(""); }} style={{ flex: 2, padding: 10, borderRadius: 8, border: "none", background: ok ? TC.garden : "#4A4638", color: TC.cream, fontWeight: 800, cursor: ok ? "pointer" : "not-allowed" }}>Bill mein lagayein</button>
+                  </div>
+                </div>
+              );
+            })() : null}
           </div>
         );
       })}
@@ -6114,6 +6247,14 @@ function RbIncomeExpense(p) {
 }
 
 /* Bill ledger: har bill kis ne banaya aur us ki wasooli kis ne ki */
+/* bill mein laga advance: paise asal mein jis bande ne advance liya tha us ke paas aaye - usi ke naam */
+function rbAdvTaker(py) {
+  if (!py || !py.fromAdvance) return null;
+  var raw = null; try { raw = localStorage.getItem(rbKey("advances")); } catch (e) {}
+  if (raw !== rbAdvTaker.raw) { rbAdvTaker.raw = raw; rbAdvTaker.map = {}; try { (JSON.parse(raw || "[]") || []).forEach(function (x) { if (x && x.id != null) rbAdvTaker.map[x.id] = x; }); } catch (e) {} }
+  var hit = rbAdvTaker.map ? rbAdvTaker.map[py.fromAdvance] : null;
+  return hit ? { by: hit.by || "admin", byName: hit.byName || "", no: hit.no } : null;
+}
 function rbWhoLabel(by, name) { var r = by === "admin" ? "Admin" : (by === "accountant" ? "User" : ""); return ((r ? r + " " : "") + (name || "")).trim() || "-"; }
 function RbBillWhoLedger(p) {
   var a = React.useState("month"), rng = a[0], setRng = a[1];
@@ -6135,7 +6276,7 @@ function RbBillWhoLedger(p) {
   bills.forEach(function (s) {
     tot.bill += Number(s.totalBill) || 0; tot.dues += Math.max(0, Number(s.dues) || 0);
     var mk = rbWhoLabel(s.createdBy, s.createdByName); made[mk] = made[mk] || { n: 0, amt: 0 }; made[mk].n++; made[mk].amt += Number(s.totalBill) || 0;
-    (s.payments || []).forEach(function (py) { var amt = Number(py.amount) || 0; tot.got += amt; var ck = py.fromAdvance ? "Advance receipt se" : rbWhoLabel(py.by, py.byName); coll[ck] = (coll[ck] || 0) + amt; });
+    (s.payments || []).forEach(function (py) { var amt = Number(py.amount) || 0; tot.got += amt; var tk = rbAdvTaker(py); var ck = py.fromAdvance ? (tk ? rbWhoLabel(tk.by, tk.byName) : "Advance receipt se") : rbWhoLabel(py.by, py.byName); coll[ck] = (coll[ck] || 0) + amt; });
   });
   var pill = function (on) { return { padding: "7px 11px", borderRadius: 16, border: "1.5px solid " + (on ? TC.amber : "#3A362C"), background: on ? TC.amber : "transparent", color: on ? TC.ink : "#D8CDA9", fontSize: 12, fontWeight: 700, cursor: "pointer" }; };
   var dIn = { padding: "8px 9px", borderRadius: 8, border: "1.5px solid #3A362C", background: TC.appBg2, color: TC.cream, fontSize: 13 };
@@ -6185,7 +6326,7 @@ function RbBillWhoLedger(p) {
             {pays.length === 0 ? <div style={{ fontSize: 11.5, color: TC.inkSoft }}>Abhi koi wasooli nahi</div> : pays.map(function (py) {
               return (
                 <div key={py.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 11.5, color: TC.ink, padding: "2px 0" }}>
-                  <span>{rbDate(py.date)} · {py.fromAdvance ? "Advance receipt se" : <b>{rbWhoLabel(py.by, py.byName)}</b>}{py.note && !py.fromAdvance ? " · " + py.note : ""}</span>
+                  <span>{rbDate(py.date)} · {py.fromAdvance ? (rbAdvTaker(py) ? <span><b>{rbWhoLabel(rbAdvTaker(py).by, rbAdvTaker(py).byName)}</b>{" (advance #" + (rbAdvTaker(py).no || "-") + ")"}</span> : "Advance receipt se") : <b>{rbWhoLabel(py.by, py.byName)}</b>}{py.note && !py.fromAdvance ? " · " + py.note : ""}</span>
                   <span className="rb-mono" style={{ fontWeight: 700, color: TC.success, whiteSpace: "nowrap" }}>Rs {rbMoney(py.amount)}</span>
                 </div>
               );
@@ -6221,7 +6362,7 @@ function RbBillWasooliLedger(p) {
   /* sirf wohi naam jin ki wasooli is ledger mein hai (naya naam aaye to us ka khana khud ban jaye) - sirf saada naam */
   var books = rbMakeBooks().filter(function (bk) { return bk.name; });
   function whoKey(py) {
-    if (py.fromAdvance) return "Advance";
+    if (py.fromAdvance) { var tk = rbAdvTaker(py); if (!tk) return "Advance"; py = { by: tk.by, byName: tk.byName }; }
     var hit = null; books.forEach(function (bk) { if (!hit && rbBookMine(bk, py.byName, py.by)) hit = bk; });
     return hit ? hit.name : (String(py.byName || "").trim() || rbWhoLabel(py.by, ""));
   }
@@ -6230,9 +6371,10 @@ function RbBillWasooliLedger(p) {
     (s.payments || []).forEach(function (py) {
       var amt = Number(py.amount) || 0; if (!amt) return;
       var k = whoKey(py);
-      if (!people[k]) people[k] = { k: k, ord: py.fromAdvance ? 3 : (py.by === "admin" ? 1 : 2) };
+      var tk2 = rbAdvTaker(py), rl = tk2 ? tk2.by : py.by;
+      if (!people[k]) people[k] = { k: k, ord: k === "Advance" ? 3 : (rl === "admin" ? 1 : 2) };
       got[k] = (got[k] || 0) + amt; tot.by[k] = (tot.by[k] || 0) + amt;
-      (det[k] = det[k] || []).push({ date: py.date || s.date, serial: s.serial, name: s.customerName || "-", amt: amt, note: py.note || "" });
+      (det[k] = det[k] || []).push({ date: py.date || s.date, serial: s.serial, name: s.customerName || "-", amt: amt, note: tk2 ? "Advance #" + (tk2.no || "-") + " se" : (py.note || "") });
     });
     var baqi = Math.max(0, Number(s.dues) || 0);
     tot.bill += Number(s.totalBill) || 0; tot.baqi += baqi;
