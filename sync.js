@@ -69,6 +69,25 @@
   /* 3-tarfa milana: base (pehle), local (is phone), remote (cloud) */
   function jp(x) { try { return x === null || x === undefined || x === "" ? null : JSON.parse(x); } catch (e) { return undefined; } }
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  /* aik hi bill do phone par ek saath badla (jaise ek par wasooli, dusre par advance laga) - dono ki wasooli rahe */
+  function mergeItem(b, x, r) {
+    if (!x || !r || typeof x !== "object" || typeof r !== "object") return x;
+    if (!Array.isArray(x.payments) || !Array.isArray(r.payments)) return x;
+    var bp = {}; ((b && Array.isArray(b.payments)) ? b.payments : []).forEach(function (p) { if (p && p.id != null) bp[p.id] = 1; });
+    var have = {}; x.payments.forEach(function (p) { if (p && p.id != null) have[p.id] = 1; });
+    var extra = r.payments.filter(function (p) { return p && p.id != null && !have[p.id] && !bp[p.id]; });
+    if (!extra.length) return x;
+    var add = 0, disc = 0, fromAdv = 0;
+    extra.forEach(function (p) { add += Number(p.amount) || 0; disc += Number(p.discount) || 0; if (p.fromAdvance) fromAdv += Number(p.amount) || 0; });
+    var tb = Math.max(0, (Number(x.totalBill) || 0) - disc);
+    var na = Math.min(tb, (Number(x.advance) || 0) + add);
+    var o = {}; Object.keys(x).forEach(function (k) { o[k] = x[k]; });
+    o.payments = x.payments.concat(extra);
+    o.totalBill = tb; o.discount = (Number(x.discount) || 0) + disc;
+    o.advance = na; o.dues = Math.max(0, tb - na); o.paidInFull = o.dues <= 0;
+    if (fromAdv) o.advanceUsed = (Number(x.advanceUsed) || 0) + fromAdv;
+    return o;
+  }
   function merge3(baseS, localS, remoteS) {
     var B = jp(baseS), L = jp(localS), Rm = jp(remoteS);
     if (L === undefined || Rm === undefined) return localS;
@@ -85,6 +104,7 @@
         var r = rm[x.id], b = bm[x.id];
         if (r && b && same(x, b) && !same(r, b)) return r; /* yahan nahi badla, wahan badla */
         if (!r && b && same(x, b)) return null;          /* wahan delete hua, yahan nahi badla */
+        if (r && !same(x, r)) return mergeItem(b, x, r); /* dono jaga badla - dusre phone ki wasooli bhi rahe */
         return x;
       }).filter(function (x) { return x !== null; });
       var add = Rm.filter(function (x) { return !lm[x.id] && !bm[x.id]; }); /* wahan naya bana */

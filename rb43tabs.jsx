@@ -6169,6 +6169,14 @@ function RbIncomeExpense(p) {
 }
 
 /* Bill ledger: har bill kis ne banaya aur us ki wasooli kis ne ki */
+/* bill mein laga advance: paise asal mein jis bande ne advance liya tha us ke paas aaye - usi ke naam */
+function rbAdvTaker(py) {
+  if (!py || !py.fromAdvance) return null;
+  var raw = null; try { raw = localStorage.getItem(rbKey("advances")); } catch (e) {}
+  if (raw !== rbAdvTaker.raw) { rbAdvTaker.raw = raw; rbAdvTaker.map = {}; try { (JSON.parse(raw || "[]") || []).forEach(function (x) { if (x && x.id != null) rbAdvTaker.map[x.id] = x; }); } catch (e) {} }
+  var hit = rbAdvTaker.map ? rbAdvTaker.map[py.fromAdvance] : null;
+  return hit ? { by: hit.by || "admin", byName: hit.byName || "", no: hit.no } : null;
+}
 function rbWhoLabel(by, name) { var r = by === "admin" ? "Admin" : (by === "accountant" ? "User" : ""); return ((r ? r + " " : "") + (name || "")).trim() || "-"; }
 function RbBillWhoLedger(p) {
   var a = React.useState("month"), rng = a[0], setRng = a[1];
@@ -6190,7 +6198,7 @@ function RbBillWhoLedger(p) {
   bills.forEach(function (s) {
     tot.bill += Number(s.totalBill) || 0; tot.dues += Math.max(0, Number(s.dues) || 0);
     var mk = rbWhoLabel(s.createdBy, s.createdByName); made[mk] = made[mk] || { n: 0, amt: 0 }; made[mk].n++; made[mk].amt += Number(s.totalBill) || 0;
-    (s.payments || []).forEach(function (py) { var amt = Number(py.amount) || 0; tot.got += amt; var ck = py.fromAdvance ? "Advance receipt se" : rbWhoLabel(py.by, py.byName); coll[ck] = (coll[ck] || 0) + amt; });
+    (s.payments || []).forEach(function (py) { var amt = Number(py.amount) || 0; tot.got += amt; var tk = rbAdvTaker(py); var ck = py.fromAdvance ? (tk ? rbWhoLabel(tk.by, tk.byName) : "Advance receipt se") : rbWhoLabel(py.by, py.byName); coll[ck] = (coll[ck] || 0) + amt; });
   });
   var pill = function (on) { return { padding: "7px 11px", borderRadius: 16, border: "1.5px solid " + (on ? TC.amber : "#3A362C"), background: on ? TC.amber : "transparent", color: on ? TC.ink : "#D8CDA9", fontSize: 12, fontWeight: 700, cursor: "pointer" }; };
   var dIn = { padding: "8px 9px", borderRadius: 8, border: "1.5px solid #3A362C", background: TC.appBg2, color: TC.cream, fontSize: 13 };
@@ -6240,7 +6248,7 @@ function RbBillWhoLedger(p) {
             {pays.length === 0 ? <div style={{ fontSize: 11.5, color: TC.inkSoft }}>Abhi koi wasooli nahi</div> : pays.map(function (py) {
               return (
                 <div key={py.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 11.5, color: TC.ink, padding: "2px 0" }}>
-                  <span>{rbDate(py.date)} · {py.fromAdvance ? "Advance receipt se" : <b>{rbWhoLabel(py.by, py.byName)}</b>}{py.note && !py.fromAdvance ? " · " + py.note : ""}</span>
+                  <span>{rbDate(py.date)} · {py.fromAdvance ? (rbAdvTaker(py) ? <span><b>{rbWhoLabel(rbAdvTaker(py).by, rbAdvTaker(py).byName)}</b>{" (advance #" + (rbAdvTaker(py).no || "-") + ")"}</span> : "Advance receipt se") : <b>{rbWhoLabel(py.by, py.byName)}</b>}{py.note && !py.fromAdvance ? " · " + py.note : ""}</span>
                   <span className="rb-mono" style={{ fontWeight: 700, color: TC.success, whiteSpace: "nowrap" }}>Rs {rbMoney(py.amount)}</span>
                 </div>
               );
@@ -6276,7 +6284,7 @@ function RbBillWasooliLedger(p) {
   /* sirf wohi naam jin ki wasooli is ledger mein hai (naya naam aaye to us ka khana khud ban jaye) - sirf saada naam */
   var books = rbMakeBooks().filter(function (bk) { return bk.name; });
   function whoKey(py) {
-    if (py.fromAdvance) return "Advance";
+    if (py.fromAdvance) { var tk = rbAdvTaker(py); if (!tk) return "Advance"; py = { by: tk.by, byName: tk.byName }; }
     var hit = null; books.forEach(function (bk) { if (!hit && rbBookMine(bk, py.byName, py.by)) hit = bk; });
     return hit ? hit.name : (String(py.byName || "").trim() || rbWhoLabel(py.by, ""));
   }
@@ -6285,9 +6293,10 @@ function RbBillWasooliLedger(p) {
     (s.payments || []).forEach(function (py) {
       var amt = Number(py.amount) || 0; if (!amt) return;
       var k = whoKey(py);
-      if (!people[k]) people[k] = { k: k, ord: py.fromAdvance ? 3 : (py.by === "admin" ? 1 : 2) };
+      var tk2 = rbAdvTaker(py), rl = tk2 ? tk2.by : py.by;
+      if (!people[k]) people[k] = { k: k, ord: k === "Advance" ? 3 : (rl === "admin" ? 1 : 2) };
       got[k] = (got[k] || 0) + amt; tot.by[k] = (tot.by[k] || 0) + amt;
-      (det[k] = det[k] || []).push({ date: py.date || s.date, serial: s.serial, name: s.customerName || "-", amt: amt, note: py.note || "" });
+      (det[k] = det[k] || []).push({ date: py.date || s.date, serial: s.serial, name: s.customerName || "-", amt: amt, note: tk2 ? "Advance #" + (tk2.no || "-") + " se" : (py.note || "") });
     });
     var baqi = Math.max(0, Number(s.dues) || 0);
     tot.bill += Number(s.totalBill) || 0; tot.baqi += baqi;
