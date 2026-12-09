@@ -223,6 +223,56 @@
     if (dirty) goneWrite(a);
     if (back) { note(back + " gum hui entry wapas aa gayi"); onRestored(); }
   }
+  /* ---------- EK DAFA: Sajid ki 06-09 Dec 2026 ki gum hui entries wapas (gone-log + Recycle Bin se) ----------
+     sirf wohi entry jo ab list mein nahi; har phone par ek hi id - do dafa nahi aati */
+  var RECOVER = "rb2:recover-sajid-0609";
+  function recoverOnce() {
+    if (localStorage.getItem(RECOVER)) return;
+    var FROM = "2026-12-06", TO = "2026-12-09", WHO = "sajid";
+    function nm(v) { return String(v || "").trim().toLowerCase(); }
+    function isWho(x) { return !!x && [x.byName, x.name, x.createdByName, x.userEditedBy].some(function (n) { return nm(n) === WHO; }); }
+    function inR(d) { d = String(d || "").slice(0, 10); return d >= FROM && d <= TO; }
+    var n = 0;
+    /* 1) puri entry jo list se hat gayi (gone-log mein poori copy) */
+    goneRead().forEach(function (r) {
+      if (!r || !r.item || !r.key || !WATCH.test(r.key)) return;
+      if (!inR(r.item.date) || !isWho(r.item)) return;
+      if (idMap(localStorage.getItem(r.key))[String(r.item.id)]) return;
+      if (putBack(r.key, r.item)) n++;
+    });
+    /* 2) Recycle Bin ki purani halat se: entry ya bill ki wasooli jo ab nahi */
+    var CK = { sales: "sales", expenses: "expenses", advances: "advances", labourPayments: "labour-payments", supplierPayments: "supplier-payments", transfers: "cash-transfers", cashAdjust: "cash-adjust", returnLog: "returns" };
+    var SHARED = { "supplier-payments": 1, "cash-transfers": 1 };
+    [["rb2:trash", "rb2:"], ["rb2:rangpur:trash", "rb2:rangpur:"]].forEach(function (tk) {
+      var tl = jp(localStorage.getItem(tk[0])); if (!Array.isArray(tl)) return;
+      tl.forEach(function (t) {
+        if (!t || !t.item || !CK[t.coll]) return;
+        if (/super/i.test(String(t.by || "")) || nm(t.by) === "rafiq raees") return; /* Super Admin ne jaan boojh kar hataya */
+        var key = (SHARED[CK[t.coll]] ? "rb2:" : tk[1]) + CK[t.coll];
+        var cur = localStorage.getItem(key), arr = jp(cur); if (!Array.isArray(arr)) return;
+        var now = null; arr.forEach(function (x) { if (x && String(x.id) === String(t.item.id)) now = x; });
+        if (!now) {
+          if (inR(t.item.date) && isWho(t.item) && putBack(key, t.item)) n++;
+          return;
+        }
+        if (t.coll !== "sales" || !Array.isArray(t.item.payments)) return;
+        var have = {}; (now.payments || []).forEach(function (py) { if (py && py.id != null) have[py.id] = 1; });
+        var miss = t.item.payments.filter(function (py) { return py && py.id != null && !have[py.id] && !py.fromAdvance && inR(py.date) && (nm(py.byName) === WHO || (!py.byName && py.by === "accountant" && nm(t.item.createdByName) === WHO)); });
+        if (!miss.length) return;
+        var base0 = {}; Object.keys(now).forEach(function (k) { base0[k] = now[k]; }); base0.payments = Array.isArray(now.payments) ? now.payments : [];
+        var fixed = mergeItem(null, base0, { payments: miss });
+        remember(key, cur);
+        rawSet(key, JSON.stringify(arr.map(function (x) { return x === now ? fixed : x; })));
+        markPending(key, cur);
+        if (pushFn) pushFn(key);
+        n += miss.length;
+      });
+    });
+    localStorage.setItem(RECOVER, JSON.stringify({ at: Date.now(), dev: DEV, restored: n }));
+    note(n ? ("Sajid ki " + n + " gum hui entry (06-09 Dec) wapas aa gayi") : "Sajid 06-09 Dec: app mein koi gum hui entry nahi mili");
+    if (n) setTimeout(function () { onRestored(); }, 1500);
+  }
+
   /* Super Admin ke liye (Settings) */
   window.rbGone = {
     list: function () { return goneRead(); },
@@ -468,6 +518,7 @@
         var fl = flushPending();
         pendingBadge();
         setTimeout(checkGone, 25000);
+        setTimeout(function () { try { recoverOnce(); } catch (e) {} }, 6000);
         if (changed) {
           /* pending cloud par bhej kar phir reload (zyada se zyada 5 second intezar) */
           Promise.race([fl, new Promise(function (ok) { setTimeout(ok, 5000); })]).then(function () { if (shownEarly) refresh(); else location.reload(); });
