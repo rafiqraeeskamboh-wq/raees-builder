@@ -225,7 +225,7 @@
   }
   /* ---------- EK DAFA: Sajid ki 06-09 Dec 2026 ki gum hui entries wapas (gone-log + Recycle Bin se) ----------
      sirf wohi entry jo ab list mein nahi; har phone par ek hi id - do dafa nahi aati */
-  var RECOVER = "rb2:recover-sajid-0609";
+  var RECOVER = "rbsync:recover-sajid-0609b"; /* har phone apna - har phone apni copy (backup / Recycle Bin) mein dhoonde */
   function recoverOnce() {
     if (localStorage.getItem(RECOVER)) return;
     var FROM = "2026-12-06", TO = "2026-12-09", WHO = "sajid";
@@ -268,8 +268,40 @@
         n += miss.length;
       });
     });
-    localStorage.setItem(RECOVER, JSON.stringify({ at: Date.now(), dev: DEV, restored: n }));
-    note(n ? ("Sajid ki " + n + " gum hui entry (06-09 Dec) wapas aa gayi") : "Sajid 06-09 Dec: app mein koi gum hui entry nahi mili");
+    /* 3) is phone par pade backup (data saaf karne se pehle wala) */
+    var BK = { sales: 1, expenses: 1, advances: 1, "labour-payments": 1, "supplier-payments": 1, "cash-transfers": 1, "cash-adjust": 1, returns: 1 };
+    try {
+      Object.keys(localStorage).forEach(function (bkKey) {
+        if (bkKey.indexOf("raees-backup-") !== 0) return;
+        var b = jp(localStorage.getItem(bkKey)); if (!b || typeof b !== "object") return;
+        var sets = [];
+        if (b.data && b.store) sets.push([b.store, b.data]);
+        if (b.stores) Object.keys(b.stores).forEach(function (st) { sets.push([st, b.stores[st]]); });
+        sets.forEach(function (sd) {
+          var pre = sd[0] === "rangpur" ? "rb2:rangpur:" : "rb2:", d = sd[1] || {};
+          Object.keys(BK).forEach(function (k) {
+            var old = d[k]; if (typeof old === "string") old = jp(old); if (!Array.isArray(old)) return;
+            var key = (k === "supplier-payments" || k === "cash-transfers" ? "rb2:" : pre) + k;
+            old.forEach(function (it) {
+              if (!it || it.id == null) return;
+              var cur = localStorage.getItem(key), arr = jp(cur); if (!Array.isArray(arr)) arr = [];
+              var now = null; arr.forEach(function (x) { if (x && String(x.id) === String(it.id)) now = x; });
+              if (!now) { if (inR(it.date) && isWho(it) && putBack(key, it)) n++; return; }
+              if (k !== "sales" || !Array.isArray(it.payments)) return;
+              var have = {}; (now.payments || []).forEach(function (py) { if (py && py.id != null) have[py.id] = 1; });
+              var miss = it.payments.filter(function (py) { return py && py.id != null && !have[py.id] && !py.fromAdvance && inR(py.date) && (nm(py.byName) === WHO || (!py.byName && py.by === "accountant" && nm(it.createdByName) === WHO)); });
+              if (!miss.length) return;
+              var b0 = {}; Object.keys(now).forEach(function (q) { b0[q] = now[q]; }); b0.payments = Array.isArray(now.payments) ? now.payments : [];
+              var fx = mergeItem(null, b0, { payments: miss });
+              remember(key, cur); rawSet(key, JSON.stringify(arr.map(function (x) { return x === now ? fx : x; }))); markPending(key, cur); if (pushFn) pushFn(key);
+              n += miss.length;
+            });
+          });
+        });
+      });
+    } catch (e) {}
+    try { rawSet(RECOVER, JSON.stringify({ at: Date.now(), restored: n })); } catch (e) {}
+    note(n ? ("Sajid ki " + n + " gum hui entry (06-09 Dec) wapas aa gayi") : "Sajid 06-09 Dec: is phone par koi gum hui entry nahi mili", function () { var b = document.getElementById("rbNote"); if (b) b.style.display = "none"; });
     if (n) setTimeout(function () { onRestored(); }, 1500);
   }
 
