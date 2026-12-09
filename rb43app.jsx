@@ -2002,6 +2002,36 @@ function RaeesBuilderApp() {
     logActivity("advance_returned", "Rs " + rbMoney(amt));
   }
 
+  /* advance receipt baad mein kisi bhi bill mein lagana (naqad nahi aata - advance wale din hi Day Book mein aa chuka) */
+  function applyAdvanceToBill(advId, saleId, amount) {
+    if (rbSuperNoTx()) return false;
+    var adv = null; advances.forEach(function (x) { if (x.id === advId) adv = x; });
+    var s0 = null; sales.forEach(function (x) { if (x.id === saleId) s0 = x; });
+    if (!adv || !s0 || s0.isOpening) return false;
+    var u = Math.min(Number(amount) || 0, advLeft(adv), Math.max(0, Number(s0.dues) || 0));
+    if (!(u > 0)) return false;
+    var dt = rbToday();
+    var pay = { id: rbUid(), amount: u, date: dt, by: role, byName: rbSessionName(), fromAdvance: adv.id, note: "Advance receipt #" + adv.no };
+    setSales(function (prev) {
+      return prev.map(function (x) {
+        if (x.id !== saleId) return x;
+        var tb = Number(x.totalBill) || 0, na = Math.min(tb, (Number(x.advance) || 0) + u);
+        return Object.assign({}, x, { payments: (x.payments || []).concat([pay]), advance: na, dues: Math.max(0, tb - na), paidInFull: tb - na <= 0, advanceUsed: (Number(x.advanceUsed) || 0) + u });
+      });
+    });
+    setAdvances(function (a) {
+      return a.map(function (x) {
+        if (x.id !== advId) return x;
+        var nx = Object.assign({}, x, { used: (Number(x.used) || 0) + u, uses: (x.uses || []).concat([{ amount: u, serial: s0.serial, saleId: s0.id, date: dt }]) });
+        if (advLeft(nx) <= 0) nx.status = "used";
+        return nx;
+      });
+    });
+    showToast("Advance Rs " + rbMoney(u) + " bill #" + s0.serial + " mein lag gaya");
+    logActivity("advance_used", "Advance #" + adv.no + " " + adv.name + " > bill #" + s0.serial + " - Rs " + rbMoney(u));
+    return true;
+  }
+
   function addSupplierPayment(supplierId, amount, date, note) {
     if (rbSuperNoTx()) return;
     var amt = Number(amount) || 0;
@@ -3128,7 +3158,7 @@ function editStockEntry(id, qty, date) {
       personAll={{ sales: sales, advances: advances, returnLog: returnLog, expenses: expenses, suppliers: suppliers, supplierPayments: storeSupPays, labourers: labourers, labourPayments: labourPayments, transfers: transfers, cashAdjust: cashAdjust }} />
       : <EmptyState icon={<Ico name="grid" size={30} color={TC.concrete} />} text={t("accountantNoStock")} />;
   } else if (tab === "dues") {
-    body = <DuesTab t={t} role={role} advances={advances} onAddAdvance={addAdvance} onReturnAdvance={returnAdvance} sales={sales} onOpen={setViewingBill} onCollect={collectPayment} onReceipt={setViewingReceipt} onAddOpening={addCustomerOpening} onDeleteOpening={deleteCustomerOpening} />;
+    body = <DuesTab t={t} role={role} advances={advances} onAddAdvance={addAdvance} onReturnAdvance={returnAdvance} onApplyAdvance={applyAdvanceToBill} sales={sales} onOpen={setViewingBill} onCollect={collectPayment} onReceipt={setViewingReceipt} onAddOpening={addCustomerOpening} onDeleteOpening={deleteCustomerOpening} />;
   } else if (tab === "settings") {
     body = <SettingsTab labourSettings={{ labourers: labourers, labourConfig: labourConfig, onSaveConfig: saveLabourConfig, onAddLabourer: addLabourer, onRename: renameLabourer, onSetKinds: setLabourerKinds }} catNames={catNames} onSaveCatNames={saveCatNames} t={t} lang={lang} role={role} nextSerial={nextSerial} onSetNextSerial={function (n) { if (Number(n) > 0) { setNextSerial(Number(n)); showToast(t("nextBillNo") + " #" + Number(n)); logActivity("serial_set", "#" + Number(n)); } }} onLang={setLang} onRole={handleRoleChange} permissions={permissions} onTogglePermission={togglePermission}
       onClear={clearAllData} superData={{ colls: RB_COLLS, trash: trash, onSave: superSaveRecord, onDelete: superDeleteRecord, onRestore: superRestore, onForget: superForget }} activityLog={activityLog} security={security} onSetUserPin={setUserPin} onSetAdminPin={setAdminPin} onSetSuperPin={setSuperPin} onSetPeople={setPeople} onLockDevice={lockDeviceToUser} />;

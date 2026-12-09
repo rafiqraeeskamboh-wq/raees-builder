@@ -3309,12 +3309,23 @@ function PaymentsSummaryCard(p) {
   var all = [];
   sales.forEach(function (s) {
     (s.payments || []).forEach(function (pay) {
+      /* advance receipt se laga paisa: naqad advance wale din aa chuka (neeche), yahan dobara nahi */
+      if (pay.fromAdvance) return;
+      var by = pay.by || s.createdBy, byN = pay.byName || (pay.by ? "" : s.createdByName);
       if (isUser) {
-        if (pay.fromAdvance || (pay.by || s.createdBy) !== "accountant") return;
-        if (meN && pay.byName && rbNm(pay.byName) !== meN) return;
+        if (by !== "accountant") return;
+        if (meN && byN && rbNm(byN) !== meN) return;
       }
-      all.push({ id: pay.id, amount: pay.amount, date: pay.date, customerName: s.customerName, serial: s.serial });
+      all.push({ id: pay.id, amount: pay.amount, date: pay.date, customerName: s.customerName, serial: s.serial, who: rbWhoLabel(by, byN) });
     });
+  });
+  /* advance: jis din liya usi din, jis ne liya us ke naam ke saath */
+  (p.advances || []).forEach(function (x) {
+    if (isUser) {
+      if ((x.by || "admin") !== "accountant") return;
+      if (meN && x.byName && rbNm(x.byName) !== meN) return;
+    }
+    all.push({ id: "adv" + x.id, amount: x.amount, date: x.date, customerName: x.name, adv: "Advance #" + (x.no || "-"), who: rbWhoLabel(x.by, x.byName) });
   });
   var filtered = all.filter(function (x) { return inDateRange(x.date, r.from, r.to); });
   var total = filtered.reduce(function (s, x) { return s + Number(x.amount || 0); }, 0);
@@ -3332,7 +3343,7 @@ function PaymentsSummaryCard(p) {
           {sorted.map(function (x, i) {
             return (
               <div key={x.id || i} style={{ display: "flex", justifyContent: "space-between", fontSize: 11, padding: "3px 0", color: TC.inkSoft }}>
-                <span>{rbDate(x.date)} · {x.customerName}</span>
+                <span>{rbDate(x.date)} · {x.customerName}{x.adv ? <b style={{ color: "#1E6B33" }}>{" · " + x.adv}</b> : null}{x.who && x.who !== "-" ? " · " + x.who : ""}</span>
                 <span className="rb-mono" style={{ fontWeight: 700, color: TC.success }}>Rs {rbMoney(x.amount)}</span>
               </div>
             );
@@ -3680,8 +3691,8 @@ function DuesTab(p) {
           </div>
         );
       })()}
-      {dView === "advance" ? <RbAdvanceView t={t} advances={p.advances || []} sales={sales} onAdd={p.onAddAdvance} onReturn={p.onReturnAdvance} /> : dView === "customers" ? <CustomerListView t={t} sales={sales} /> : (<React.Fragment>
-      <PaymentsSummaryCard t={t} sales={sales} role={p.role} />
+      {dView === "advance" ? <RbAdvanceView t={t} advances={p.advances || []} sales={sales} onAdd={p.onAddAdvance} onReturn={p.onReturnAdvance} onApply={p.onApplyAdvance} /> : dView === "customers" ? <CustomerListView t={t} sales={sales} /> : (<React.Fragment>
+      <PaymentsSummaryCard t={t} sales={sales} advances={p.advances || []} role={p.role} />
       {p.onAddOpening ? (
         <button onClick={function () { setObOpen(true); }} style={{
           width: "100%", marginBottom: 10, padding: "10px", borderRadius: 8,
@@ -5551,6 +5562,21 @@ function RbAdvanceView(p) {
   var e = React.useState(""), note = e[0], setNote = e[1];
   var f = React.useState("open"), filter = f[0], setFilter = f[1];
   var g = React.useState(""), q = g[0], setQ = g[1];
+  /* advance baad mein kisi bill mein lagana */
+  var ap = React.useState(""), applyFor = ap[0], setApplyFor = ap[1];
+  var ab = React.useState(""), apBill = ab[0], setApBill = ab[1];
+  var aa = React.useState(""), apAmt = aa[0], setApAmt = aa[1];
+  function dueBillsFor(x) {
+    var k = rbCustKey(x.name);
+    return (p.sales || []).filter(function (s) { return !s.isOpening && (Number(s.dues) || 0) > 0; })
+      .slice().sort(function (m, n) { var mm = rbCustKey(m.customerName) === k ? 0 : 1, nn = rbCustKey(n.customerName) === k ? 0 : 1; return (mm - nn) || ((Number(n.serial) || 0) - (Number(m.serial) || 0)); });
+  }
+  function openApply(x) {
+    if (applyFor === x.id) { setApplyFor(""); return; }
+    var bl = dueBillsFor(x), first = bl.length && rbCustKey(bl[0].customerName) === rbCustKey(x.name) ? bl[0] : null;
+    setApplyFor(x.id); setApBill(first ? first.id : "");
+    setApAmt(first ? String(Math.min(rbAdvLeftOf(x), Number(first.dues) || 0)) : "");
+  }
   var names = {}; (p.sales || []).forEach(function (x) { var n = String(x.customerName || "").trim(); if (n) names[n.toLowerCase()] = n; }); advances.forEach(function (x) { var n = String(x.name || "").trim(); if (n) names[n.toLowerCase()] = n; });
   var nameList = Object.keys(names).map(function (k) { return names[k]; }).sort();
   var totLeft = advances.reduce(function (n, x) { return n + Math.max(0, rbAdvLeftOf(x)); }, 0);
@@ -5627,7 +5653,8 @@ function RbAdvanceView(p) {
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 13.5, fontWeight: 700, color: TC.ink }}>{x.name}<RbSupFix coll="advances" item={x} label={"Advance receipt #" + x.no + " - " + x.name} /></div>
-                <div className="rb-mono" style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}>#{x.no} · {rbDate(x.date)}{x.mobile ? " · " + x.mobile : ""}{x.byName ? " · " + x.byName : ""}</div>
+                <div className="rb-mono" style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}>#{x.no} · {rbDate(x.date)}{x.mobile ? " · " + x.mobile : ""}</div>
+                <div style={{ fontSize: 11, color: TC.ink, fontWeight: 700, marginTop: 2 }}>Advance liya: {rbWhoLabel(x.by, x.byName)}</div>
                 {x.note ? <div style={{ fontSize: 10.5, color: TC.inkSoft }}>{x.note}</div> : null}
               </div>
               <div style={{ textAlign: "end" }}>
@@ -5636,7 +5663,35 @@ function RbAdvanceView(p) {
               </div>
             </div>
             <div style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 4 }}>Liya: Rs {rbMoney(x.amount)}{Number(x.used) ? " · bill mein laga: Rs " + rbMoney(x.used) : ""}{Number(x.returnedAmt) ? " · wapas diya: Rs " + rbMoney(x.returnedAmt) : ""}</div>
-            {left > 0 ? <button onClick={function () { reset(); setMode(x.id); window.scrollTo(0, 0); }} style={{ marginTop: 8, width: "100%", padding: "8px", borderRadius: 7, border: "1.5px solid " + TC.stamp, background: "transparent", color: TC.stamp, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>− Wapas dein</button> : null}
+            {(x.uses || []).length ? <div style={{ fontSize: 10.5, color: "#1E6B33", marginTop: 2 }}>{(x.uses || []).map(function (u) { return "Bill #" + (u.serial || "-") + " mein Rs " + rbMoney(u.amount) + " (" + rbDate(u.date) + ")"; }).join(" · ")}</div> : null}
+            {left > 0 ? (
+              <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                {p.onApply ? <button onClick={function () { openApply(x); }} style={{ flex: 1, padding: "8px", borderRadius: 7, border: "1.5px solid " + TC.garden, background: applyFor === x.id ? TC.garden : "transparent", color: applyFor === x.id ? TC.cream : TC.garden, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Bill mein lagayein</button> : null}
+                <button onClick={function () { reset(); setMode(x.id); window.scrollTo(0, 0); }} style={{ flex: 1, padding: "8px", borderRadius: 7, border: "1.5px solid " + TC.stamp, background: "transparent", color: TC.stamp, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>− Wapas dein</button>
+              </div>
+            ) : null}
+            {applyFor === x.id && left > 0 ? (function () {
+              var bl = dueBillsFor(x), sel = null; bl.forEach(function (b0) { if (b0.id === apBill) sel = b0; });
+              var mx = sel ? Math.min(left, Number(sel.dues) || 0) : 0, n = Number(apAmt) || 0, ok = sel && n > 0 && n <= mx + 0.001;
+              return (
+                <div style={{ marginTop: 8, background: "#26301F", border: "1.5px solid " + TC.garden, borderRadius: 8, padding: 10 }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: TC.cream, marginBottom: 6 }}>Advance #{x.no} kis bill mein lagana hai?</div>
+                  {bl.length === 0 ? <div style={{ fontSize: 11.5, color: "#E6C875" }}>Koi baqaya wala bill nahi</div> : (
+                    <select value={apBill} onChange={function (ev) { var id = ev.target.value; setApBill(id); var b1 = null; bl.forEach(function (b0) { if (b0.id === id) b1 = b0; }); setApAmt(b1 ? String(Math.min(left, Number(b1.dues) || 0)) : ""); }} style={inS}>
+                      <option value="">- Bill chunein -</option>
+                      {bl.map(function (b0) { return <option key={b0.id} value={b0.id}>{"#" + b0.serial + " · " + (b0.customerName || "-") + " · " + rbDate(b0.date) + " · baqaya Rs " + rbMoney(b0.dues)}</option>; })}
+                    </select>
+                  )}
+                  {sel ? <input type="number" inputMode="decimal" value={apAmt} onChange={function (ev) { setApAmt(ev.target.value); }} placeholder="Kitna lagana hai (Rs)" style={Object.assign({}, inS, { fontSize: 16, fontWeight: 700 })} /> : null}
+                  {sel && n > mx + 0.001 ? <div style={{ fontSize: 11, color: "#F0A08A", marginBottom: 6 }}>Zyada se zyada Rs {rbMoney(mx)}</div> : null}
+                  <div style={{ fontSize: 10.5, color: "#A39C8A", marginBottom: 8 }}>Bill ka baqaya kam ho ga. Naqad raqam advance wale din ({rbDate(x.date)}) Day Book mein aa chuki, dobara nahi aaye gi.</div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button onClick={function () { setApplyFor(""); }} style={{ flex: 1, padding: 10, borderRadius: 8, border: "1.5px solid #3A362C", background: "transparent", color: "#A39C8A", fontWeight: 700, cursor: "pointer" }}>Cancel</button>
+                    <button disabled={!ok} onClick={function () { if (!window.confirm("Advance #" + x.no + " se Rs " + rbMoney(n) + " bill #" + sel.serial + " (" + (sel.customerName || "") + ") mein lagayein?")) return; if (p.onApply(x.id, sel.id, n)) setApplyFor(""); }} style={{ flex: 2, padding: 10, borderRadius: 8, border: "none", background: ok ? TC.garden : "#4A4638", color: TC.cream, fontWeight: 800, cursor: ok ? "pointer" : "not-allowed" }}>Bill mein lagayein</button>
+                  </div>
+                </div>
+              );
+            })() : null}
           </div>
         );
       })}
