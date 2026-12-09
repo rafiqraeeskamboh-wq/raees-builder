@@ -72,6 +72,7 @@
   /* aik hi bill do phone par ek saath badla (jaise ek par wasooli, dusre par advance laga) - dono ki wasooli rahe */
   function mergeItem(b, x, r) {
     if (!x || !r || typeof x !== "object" || typeof r !== "object") return x;
+    if (Array.isArray(x.returns) || Array.isArray(x.uses)) return mergeAdv(b, x, r);
     if (!Array.isArray(x.payments) || !Array.isArray(r.payments)) return x;
     var bp = {}; ((b && Array.isArray(b.payments)) ? b.payments : []).forEach(function (p) { if (p && p.id != null) bp[p.id] = 1; });
     var have = {}; x.payments.forEach(function (p) { if (p && p.id != null) have[p.id] = 1; });
@@ -87,6 +88,22 @@
     o.advance = na; o.dues = Math.max(0, tb - na); o.paidInFull = o.dues <= 0;
     if (fromAdv) o.advanceUsed = (Number(x.advanceUsed) || 0) + fromAdv;
     return o;
+  }
+  /* advance receipt: ek phone par wapsi, dusre par bill mein laga - dono rahein */
+  function mergeAdv(b, x, r) {
+    var o = {}; Object.keys(x).forEach(function (k) { o[k] = x[k]; });
+    var changed = false;
+    ["returns", "uses"].forEach(function (f) {
+      var bx = {}; ((b && Array.isArray(b[f])) ? b[f] : []).forEach(function (e) { bx[JSON.stringify(e)] = 1; });
+      var have = {}; (Array.isArray(x[f]) ? x[f] : []).forEach(function (e) { have[JSON.stringify(e)] = 1; });
+      var extra = (Array.isArray(r[f]) ? r[f] : []).filter(function (e) { var k = JSON.stringify(e); return !have[k] && !bx[k]; });
+      if (!extra.length) return;
+      changed = true;
+      o[f] = (Array.isArray(x[f]) ? x[f] : []).concat(extra);
+      var add = extra.reduce(function (n, e) { return n + (Number(e && e.amount) || 0); }, 0);
+      if (f === "returns") o.returnedAmt = (Number(x.returnedAmt) || 0) + add; else o.used = (Number(x.used) || 0) + add;
+    });
+    return changed ? o : x;
   }
   function merge3(baseS, localS, remoteS) {
     var B = jp(baseS), L = jp(localS), Rm = jp(remoteS);

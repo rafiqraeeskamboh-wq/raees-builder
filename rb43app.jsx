@@ -1684,8 +1684,8 @@ function RaeesBuilderApp() {
     toastRef.current = window.setTimeout(function () { setToast(""); }, 2200);
   }
 
-  function logActivity(type, detail) {
-    var entry = { id: rbUid(), role: role, type: type, detail: detail, date: rbToday(), createdAt: new Date().toISOString() };
+  function logActivity(type, detail, extra) {
+    var entry = Object.assign({ id: rbUid(), role: role, byName: rbSessionName(), type: type, detail: detail, date: rbToday(), createdAt: new Date().toISOString() }, extra || {});
     setActivityLog(function (a) { return [entry].concat(a).slice(0, 300); });
   }
 
@@ -3142,7 +3142,7 @@ function editStockEntry(id, qty, date) {
     });
     setSales(nextSales);
     showToast(t("recordPayment"));
-    if (updated) logActivity("payment_collected", updated.customerName + " — Rs " + rbMoney(amt));
+    if (updated) logActivity("payment_collected", updated.customerName + " — Rs " + rbMoney(amt), { saleId: saleId, serial: updated.serial, amount: amt, payDate: date || rbToday() });
     return updated;
   }
 

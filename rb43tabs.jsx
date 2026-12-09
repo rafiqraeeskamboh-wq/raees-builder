@@ -5098,6 +5098,7 @@ function SettingsTab(p) {
 
       <div style={{ background: TC.appBg2, borderRadius: 8, padding: 12, fontSize: 11.5, color: "#A39C8A" }}>{t("dataShared")}</div>
 
+      {role === "admin" && rbIsSuper() && p.superData ? <RbLostWasooli d={p.superData} log={p.activityLog} /> : null}
       {role === "admin" && rbIsSuper() && p.superData ? <RbSuperRecords d={p.superData} /> : null}
       {role === "admin" && rbIsSuper() && p.superData ? <RbSuperTrash d={p.superData} /> : null}
       {role === "admin" && rbIsSuper() ? <RbSuperDataTools onClear={onClear} /> : null}
@@ -5105,6 +5106,83 @@ function SettingsTab(p) {
   );
 }
 
+/* ---------- Super Admin: gum hui wasooli - Activity log mein likhi hai magar kisi bill mein nahi ---------- */
+function rbParseWasooliLog(e) {
+  if (!e || e.type !== "payment_collected") return null;
+  var amt = Number(e.amount);
+  var nm = String(e.detail || "");
+  var m = nm.match(/^(.*?)\s+—\s+Rs\s+([0-9,\.]+)\s*$/);
+  if (!(amt > 0) && m) amt = Number(String(m[2]).replace(/,/g, "")) || 0;
+  if (!(amt > 0)) return null;
+  return { id: e.id, name: m ? m[1].trim() : nm, amount: amt, date: e.payDate || e.date, at: e.createdAt || "", role: e.role, byName: e.byName || "", saleId: e.saleId || "", serial: e.serial };
+}
+function RbLostWasooli(p) {
+  var d = p.d;
+  var op = React.useState(false), open = op[0], setOpen = op[1];
+  var pk = React.useState({}), pick = pk[0], setPick = pk[1];
+  var sales = (d.colls && d.colls.sales && d.colls.sales.list) || [];
+  var people = rbMakeBooks().filter(function (b) { return b.name; });
+  var lost = React.useMemo(function () {
+    var logs = (p.log || []).map(rbParseWasooliLog).filter(Boolean);
+    /* har customer + raqam: log mein kitni dafa, bill mein kitni dafa */
+    var have = {};
+    sales.forEach(function (s) { (s.payments || []).forEach(function (py) { if (py.fromAdvance || !(Number(py.amount) > 0)) return; var k = rbCustKey(s.customerName) + "|" + Math.round(Number(py.amount)); (have[k] = have[k] || []).push(py); }); });
+    var out = [];
+    logs.slice().sort(function (m, n) { return String(m.at).localeCompare(String(n.at)); }).forEach(function (x) {
+      var k = rbCustKey(x.name) + "|" + Math.round(x.amount);
+      if (have[k] && have[k].length) { have[k].shift(); return; }
+      out.push(x);
+    });
+    return out.reverse();
+  }, [p.log, sales]);
+  function billsOf(x) { var k = rbCustKey(x.name); return sales.filter(function (s) { return !s.isOpening && rbCustKey(s.customerName) === k; }).sort(function (m, n) { return (Number(n.serial) || 0) - (Number(m.serial) || 0); }); }
+  function restore(x, saleId, who) {
+    var s0 = null; sales.forEach(function (s) { if (s.id === saleId) s0 = s; }); if (!s0) return;
+    var bk = null; people.forEach(function (b) { if (b.key === who) bk = b; });
+    var pay = { id: "rw" + x.id, amount: x.amount, discount: 0, date: x.date, by: bk ? bk.role : (x.role || "admin"), byName: bk ? bk.name : x.byName, note: "Wapas lai gayi (gum hui wasooli)" };
+    if ((s0.payments || []).some(function (py) { return py.id === pay.id; })) return;
+    var tb = Number(s0.totalBill) || 0, na = Math.min(tb, (Number(s0.advance) || 0) + x.amount);
+    if (!window.confirm("Bill #" + s0.serial + " (" + s0.customerName + ") mein Rs " + rbMoney(x.amount) + " wasooli (" + rbDate(x.date) + ", " + (pay.byName || "") + ") wapas daalein?")) return;
+    d.onSave("sales", Object.assign({}, s0, { payments: (s0.payments || []).concat([pay]), advance: na, dues: Math.max(0, tb - na), paidInFull: tb - na <= 0 }));
+  }
+  var box = { background: TC.appBg2, border: "1.5px solid " + TC.stamp, borderRadius: 10, padding: 12, marginBottom: 12 };
+  var sel = { width: "100%", padding: "8px", borderRadius: 7, border: "1.5px solid #3A362C", background: TC.paper, color: TC.ink, fontSize: 12.5, marginTop: 6 };
+  return (
+    <div style={box}>
+      <div onClick={function () { setOpen(!open); }} style={{ fontSize: 12.5, color: TC.cream, fontWeight: 700, cursor: "pointer" }}>{open ? "▾" : "▸"} Gum hui wasooli ({lost.length}) - Activity log mein hai, bill mein nahi</div>
+      {open ? (
+        <div style={{ marginTop: 8 }}>
+          <div style={{ fontSize: 11, color: "#A39C8A", marginBottom: 8 }}>Jo wasooli kisi ne ki (Activity log mein likhi) magar kisi bill mein nazar nahi aati. Bill aur bande ka naam chun kar "Wapas daalein" dabayein. Agar ye wasooli jaan boojh kar delete ki gayi thi to isay chhor dein.</div>
+          {lost.length === 0 ? <div style={{ fontSize: 12, color: "#9FBE8A" }}>Koi gum hui wasooli nahi mili</div> : lost.map(function (x) {
+            var bl = billsOf(x), cur = pick[x.id] || {};
+            var saleId = cur.sale || x.saleId || (bl[0] ? bl[0].id : "");
+            var defWho = ""; people.forEach(function (b) { if (!defWho && x.byName && rbNm(b.name) === rbNm(x.byName)) defWho = b.key; });
+            var who = cur.who != null ? cur.who : defWho;
+            var ok = saleId && who;
+            return (
+              <div key={x.id} style={{ background: TC.paper, borderRadius: 8, padding: "9px 10px", marginBottom: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: TC.ink }}>{x.name}</span>
+                  <span className="rb-mono" style={{ fontSize: 13, fontWeight: 800, color: TC.stamp }}>Rs {rbMoney(x.amount)}</span>
+                </div>
+                <div style={{ fontSize: 10.5, color: TC.inkSoft }}>{rbDate(x.date)} · {x.role === "accountant" ? "User" : "Admin"}{x.byName ? " " + x.byName : ""}{x.serial ? " · bill #" + x.serial : ""}</div>
+                <select value={saleId} onChange={function (e) { var v = e.target.value; setPick(Object.assign({}, pick, { [x.id]: Object.assign({}, cur, { sale: v }) })); }} style={sel}>
+                  <option value="">- Bill chunein -</option>
+                  {bl.map(function (s) { return <option key={s.id} value={s.id}>{"#" + s.serial + " · " + rbDate(s.date) + " · baqaya Rs " + rbMoney(s.dues)}</option>; })}
+                </select>
+                <select value={who} onChange={function (e) { var v = e.target.value; setPick(Object.assign({}, pick, { [x.id]: Object.assign({}, cur, { who: v }) })); }} style={sel}>
+                  <option value="">- Wasooli kis ne ki -</option>
+                  {people.map(function (b) { return <option key={b.key} value={b.key}>{(b.role === "admin" ? "Admin " : "User ") + b.name}</option>; })}
+                </select>
+                <button disabled={!ok} onClick={function () { restore(x, saleId, who); }} style={{ width: "100%", marginTop: 8, padding: "8px", borderRadius: 7, border: "none", background: ok ? TC.success : "#4A4638", color: TC.cream, fontSize: 12.5, fontWeight: 700, cursor: ok ? "pointer" : "not-allowed" }}>Wapas daalein</button>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 /* ---------- Super Admin: sab records edit / delete, aur Recycle Bin ---------- */
 var RB_SUM_NAME = ["customerName", "name", "supplierName", "labourerName", "person", "head", "title", "variantLabel", "note"];
 var RB_SUM_AMT = ["total", "amount", "amt", "qty", "paid", "rate"];
