@@ -1209,6 +1209,53 @@ function RaeesBuilderApp() {
     if (!bad) return;
     setSales(function (prev) { return prev.map(function (x) { var d = Number(x.dues) || 0; if (!(d > 0 && d < 1)) return x; var nt = Math.max(0, (Number(x.totalBill) || 0) - d); return Object.assign({}, x, { totalBill: nt, discount: (Number(x.discount) || 0) + d, advance: Math.min(nt, Number(x.advance) || 0), dues: 0 }); }); });
   }, [sales]);
+  /* customer ka khula advance (bill ke baad aayi wasooli advance ke tor par likhi ho to bhi) usi customer ke
+     baqaya wale bill mein khud lag jaye - purana bill pehle. Har phone par ek jaisi id, taake do dafa na lage */
+  React.useEffect(function () {
+    if (role === "admin" && rbIsSuper()) return;
+    if (typeof rbCustKey !== "function") return;
+    var open = advances.filter(function (x) { return x && advLeft(x) > 0; });
+    if (!open.length) return;
+    var leftOf = {}, duesOf = {}, plan = [];
+    open.slice().sort(function (m, n) { return String(m.date || "").localeCompare(String(n.date || "")) || ((Number(m.no) || 0) - (Number(n.no) || 0)); }).forEach(function (x) {
+      var k = rbCustKey(x.name); leftOf[x.id] = advLeft(x);
+      sales.filter(function (sl) { return sl && !sl.isOpening && (Number(sl.dues) || 0) >= 1 && rbCustKey(sl.customerName) === k; })
+        .sort(function (m, n) { return String(m.date || "").localeCompare(String(n.date || "")) || ((Number(m.serial) || 0) - (Number(n.serial) || 0)); })
+        .forEach(function (sl) {
+          var d = duesOf[sl.id] != null ? duesOf[sl.id] : (Number(sl.dues) || 0);
+          var u = Math.min(leftOf[x.id], d); if (!(u > 0)) return;
+          var pid = "aa" + x.id + sl.id + (sl.payments || []).filter(function (py) { return py && py.fromAdvance === x.id; }).length;
+          if ((sl.payments || []).some(function (py) { return py && py.id === pid; })) return;
+          leftOf[x.id] -= u; duesOf[sl.id] = d - u;
+          plan.push({ pid: pid, adv: x, saleId: sl.id, serial: sl.serial, amount: u, date: String(x.date || "") > String(sl.date || "") ? x.date : sl.date });
+        });
+    });
+    if (!plan.length) return;
+    setSales(function (prev) {
+      return prev.map(function (sl) {
+        var ps = plan.filter(function (q) { return q.saleId === sl.id; }); if (!ps.length) return sl;
+        var pays = (sl.payments || []).slice(), add = 0;
+        ps.forEach(function (q) {
+          if (pays.some(function (py) { return py && py.id === q.pid; })) return;
+          pays.push({ id: q.pid, amount: q.amount, date: q.date, by: q.adv.by, byName: q.adv.byName, fromAdvance: q.adv.id, note: "Advance receipt #" + q.adv.no, auto: 1 });
+          add += q.amount;
+        });
+        if (!add) return sl;
+        var tb = Number(sl.totalBill) || 0, na = Math.min(tb, (Number(sl.advance) || 0) + add);
+        return Object.assign({}, sl, { payments: pays, advance: na, dues: Math.max(0, tb - na), paidInFull: tb - na <= 0, advanceUsed: (Number(sl.advanceUsed) || 0) + add });
+      });
+    });
+    setAdvances(function (a) {
+      return a.map(function (x) {
+        var ps = plan.filter(function (q) { return q.adv.id === x.id; }); if (!ps.length) return x;
+        var uses = (x.uses || []).slice(), add = 0;
+        ps.forEach(function (q) { uses.push({ amount: q.amount, serial: q.serial, saleId: q.saleId, date: q.date, auto: 1 }); add += q.amount; });
+        var nx = Object.assign({}, x, { used: (Number(x.used) || 0) + add, uses: uses });
+        if (advLeft(nx) <= 0) nx.status = "used";
+        return nx;
+      });
+    });
+  }, [sales, advances]);
   /* jis bill mein wasooli (jaise advance receipt) jama hai magar bill par advance kam/0 likha hai - usi date ki wasooli bill mein lagao */
   React.useEffect(function () {
     function fix(x) {
