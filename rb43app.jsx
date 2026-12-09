@@ -97,11 +97,12 @@ function BillModal(p) {
   var advInfo = (function () {
     var used = Number(sale.advanceUsed) || 0; if (used <= 0) return null;
     var all = []; try { all = rbGet("advances", []) || []; } catch (e) { all = []; }
-    var before = 0, nos = [];
+    var before = 0, nos = [], rows = [];
     (sale.payments || []).forEach(function (pay) {
       if (!pay.fromAdvance) return;
       var x = null; all.forEach(function (a) { if (a.id === pay.fromAdvance) x = a; });
       if (!x) { before += Number(pay.amount) || 0; return; }
+      rows.push({ no: x.no, date: x.date, who: rbWhoLabel(x.by, x.byName), amount: Number(x.amount) || 0, used: Number(pay.amount) || 0 });
       var prev = 0, uses = x.uses || [];
       for (var i = 0; i < uses.length; i++) { if (uses[i].saleId === sale.id) break; prev += Number(uses[i].amount) || 0; }
       before += Math.max(0, (Number(x.amount) || 0) - prev);
@@ -109,7 +110,7 @@ function BillModal(p) {
     });
     var cashPaid = Math.max(0, (Number(sale.advance) || 0) - used);
     var shown = cashPaid + before;
-    return { shown: shown, used: used, left: Math.max(0, shown - (Number(sale.totalBill) || 0)), nos: nos.join(", ") };
+    return { shown: shown, used: used, left: Math.max(0, shown - (Number(sale.totalBill) || 0)), nos: nos.join(", "), rows: rows };
   })();
   var shownAdvance = advInfo ? advInfo.shown : sale.advance;
   var waText = t("appName") + NL + t("billNo") + ": #" + sale.serial
@@ -117,7 +118,8 @@ function BillModal(p) {
     + NL + t("totalBill") + ": Rs " + rbMoney(sale.totalBill)
     + (sabqa > 0 ? NL + "Sabqa baqaya: Rs " + rbMoney(sabqa) + NL + "Grand total: Rs " + rbMoney((Number(sale.totalBill) || 0) + sabqa) : "")
     + NL + t("advance") + ": Rs " + rbMoney(shownAdvance)
-    + (advInfo && advInfo.left > 0 ? NL + "Advance baqi (jama): Rs " + rbMoney(advInfo.left) : NL + (sabqa > 0 ? "Total Baqaya" : t("dues")) + ": Rs " + rbMoney((Number(sale.dues) || 0) + sabqa));
+    + (advInfo && advInfo.left > 0 ? NL + "Advance baqi (jama): Rs " + rbMoney(advInfo.left) : NL + (sabqa > 0 ? "Total Baqaya" : t("dues")) + ": Rs " + rbMoney((Number(sale.dues) || 0) + sabqa))
+    + (advInfo && advInfo.rows.length ? advInfo.rows.map(function (r) { return NL + "Advance #" + (r.no || "-") + " (" + rbDate(r.date) + ") - liya: " + r.who + " - is bill mein Rs " + rbMoney(r.used); }).join("") : "");
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 9080, overflowY: "auto" }}>
       <div style={{ maxWidth: 480, margin: "0 auto", minHeight: "100vh", padding: 16 }}>
@@ -256,7 +258,8 @@ function BillModal(p) {
             {(advInfo && advInfo.left > 0)
               ? <TotalRow label="Advance baqi (jama)" value={rbMoney(advInfo.left)} accent={TC.success} />
               : <TotalRow label={sabqa > 0 ? "Total Baqaya" : t("dues")} value={rbMoney((Number(sale.dues) || 0) + sabqa)} accent={((Number(sale.dues) || 0) + sabqa) > 0 ? TC.stamp : TC.success} />}
-            {advInfo ? <div style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}>{"Advance" + (advInfo.nos ? " receipt " + advInfo.nos : "") + " se Rs " + rbMoney(advInfo.used) + " is bill mein laga"}</div> : null}
+            {advInfo && advInfo.rows.length ? advInfo.rows.map(function (r, i) { return <div key={i} style={{ fontSize: 10.5, color: TC.ink, marginTop: 2 }}>{"Advance #" + (r.no || "-") + " · " + rbDate(r.date) + " · liya: "}<b>{r.who}</b>{" · Rs " + rbMoney(r.amount) + " (is bill mein Rs " + rbMoney(r.used) + ")"}</div>; })
+              : (advInfo ? <div style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}>{"Advance" + (advInfo.nos ? " receipt " + advInfo.nos : "") + " se Rs " + rbMoney(advInfo.used) + " is bill mein laga"}</div> : null)}
           </div>
 
           <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 34 }}>
