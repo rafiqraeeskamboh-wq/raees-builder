@@ -329,6 +329,45 @@
        one. Flips to true once, right after the first snapshot is handled. */
     var readyToPush = false;
 
+    /* DHOONDO (06-09 Dec): is phone par jo bhi entry 06 se 09 Dec ki hai, us ki sirf COPY cloud par
+       alag file "rescue__<phone>" mein rakh do - app ka koi data badalta nahi, sirf copy jati hai.
+       Cloud ka data aane se PEHLE chalta hai, taake phone ki apni entries pakri jayen. */
+    (function rescueCopy() {
+      try {
+        var FROM = "2026-12-06", TO = "2026-12-09";
+        function inD(v) { v = String(v || "").slice(0, 10); return v >= FROM && v <= TO; }
+        function inR(x) {
+          if (!x || typeof x !== "object") return false;
+          if (inD(x.date) || inD(x.createdAt)) return true;
+          if (typeof x.at === "string" && inD(x.at)) return true;
+          return !!(x.item && typeof x.item === "object" && (inD(x.item.date) || inD(x.item.createdAt)));
+        }
+        var found = {}, n = 0;
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (!k || !(WATCH.test(k) || k === GONE || /^rb2:(?:rangpur:)?(activity-log|trash)$/.test(k))) continue;
+          var a = jp(localStorage.getItem(k));
+          if (!Array.isArray(a)) continue;
+          var hit = a.filter(inR);
+          if (hit.length) { found[k] = hit; n += hit.length; }
+        }
+        var pend = Object.keys(pRead());
+        if (!n && !pend.length) return;
+        var nm = "";
+        try { nm = sessionStorage.getItem("rb2-session-name") || ""; } catch (e) {}
+        var ref = col.doc("rescue__" + DEV);
+        ref.get().then(function (doc) {
+          /* pehle wali copy bhi rakho - kuch kam na ho */
+          var old = {}; try { old = JSON.parse((doc.exists && doc.data().v) || "{}").items || {}; } catch (e) {}
+          Object.keys(old).forEach(function (k) {
+            var have = {}; (found[k] || []).forEach(function (x) { have[String(x.id)] = 1; });
+            (old[k] || []).forEach(function (x) { if (x && !have[String(x.id)]) { (found[k] = found[k] || []).push(x); n++; } });
+          });
+          return ref.set({ v: JSON.stringify({ items: found, pending: pend, name: nm, ua: String(navigator.userAgent || "").slice(0, 150) }), dev: DEV, at: Date.now(), n: n });
+        }).catch(function () {});
+      } catch (e) {}
+    })();
+
     function sendNow(k) {
       /* cloud par bhejne se pehle cloud ki taaza halat parho; agar beech mein kisi aur phone ne
          isi list mein entry ki ho to dono mila kar bhejo - kisi ki entry na mite (pehle seedha likh deta tha) */
@@ -403,6 +442,7 @@
       var changed = 0;
       snap.docChanges().forEach(function (ch) {
         if (ch.type === "removed") return;
+        if (ch.doc.id.indexOf("rescue__") === 0) return; /* dhoondne wali copy - app ke data mein nahi */
         var d = ch.doc.data() || {};
         if (d.dev === DEV) return;
         if (typeof d.v !== "string") return;
