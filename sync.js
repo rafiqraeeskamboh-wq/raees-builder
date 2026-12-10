@@ -209,9 +209,10 @@
   function checkGone() {
     checkTimer = null;
     if (!pushFn) return;
-    var a = goneRead(), now = Date.now(), dirty = false, back = 0;
+    var a = goneRead(), now = Date.now(), dirty = false, back = 0, tomb = tombSet();
     a.forEach(function (r) {
       if (r.how !== "cloud" || r.st !== "check" || !r.item) return;
+      if (tomb[tName(r.key) + "|" + r.item.id]) { r.st = "deleted"; dirty = true; return; } /* Recycle Bin mein delete - wapas nahi */
       if (r.dev !== DEV && now - (r.at || 0) < 600000) return; /* pehle wohi phone dekhe jis par hua; 10 minute baad koi bhi */
       if (now - (r.at || 0) < 20000) return;
       var id = String(r.item.id);
@@ -318,6 +319,133 @@
       return ok;
     }
   };
+  /* ---------- TIJORI (Version 273): har phone ki apni mehfooz copy - kabhi khud se nahi mitti ----------
+     jo entry is phone par ek dafa aa gayi us ki copy "rbsafe:vault" mein (sirf isi phone par, cloud ki
+     list ise mita nahi sakti). agar koi entry bina "Delete" dabaye list se ghaib ho jaye (purana phone,
+     purana version, kamzor internet) to ~2 minute baad khud wapas aa jati hai.
+     jaan boojh kar delete (Recycle Bin mein "delete", ya Super Admin ka data saaf) -> "rb2:tomb" mein
+     likha jata hai (sab phones ko pata chalta hai) aur woh entry wapas nahi aati. */
+  var VAULT = "rbsafe:vault", VFLAG = "rbsafe:v1", TOMB = "rb2:tomb", LEGACY_FROM = "2026-12-06";
+  var COLL2KEY = { sales: "sales", stockLog: "stock-log", suppliers: "suppliers", purchases: "purchases", supplierPayments: "supplier-payments", advances: "advances", expenses: "expenses", transfers: "cash-transfers", cashAdjust: "cash-adjust", parties: "parties", partyLog: "party-log", labourers: "labourers", labourWork: "labour-work", labourPayments: "labour-payments", gatePasses: "gate-passes", wastageLog: "wastage-log", conversionLog: "conversion-log", returnLog: "returns", siteWaste: "site-wastage" };
+  function tName(k) { return String(k).replace(/^rb2:(?:rangpur:)?/, ""); }
+  function dayStr(off) { var d = new Date(Date.now() + (off || 0) * 86400000); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function itemDay(x) { return x && typeof x === "object" ? String(x.date || x.createdAt || "").slice(0, 10) : ""; }
+  var vault = null, vTimer = null;
+  function vRead() {
+    if (vault) return vault;
+    var v = jp(localStorage.getItem(VAULT));
+    vault = (v && typeof v === "object" && !Array.isArray(v)) ? v : {};
+    return vault;
+  }
+  function vFlush() {
+    var v = vRead(), cut = dayStr(-45);
+    Object.keys(v).forEach(function (k) {
+      Object.keys(v[k] || {}).forEach(function (id) { var d = itemDay(v[k][id] && v[k][id].i); if (d && d < cut) delete v[k][id]; });
+    });
+    try { rawSet(VAULT, JSON.stringify(v)); }
+    catch (e) {
+      /* phone mein jagah kam - sirf pichle 15 din rakho */
+      var cut2 = dayStr(-15);
+      Object.keys(v).forEach(function (k) { Object.keys(v[k] || {}).forEach(function (id) { var d = itemDay(v[k][id] && v[k][id].i); if (!d || d < cut2) delete v[k][id]; }); });
+      try { rawSet(VAULT, JSON.stringify(v)); } catch (e2) {}
+    }
+  }
+  function vSave() { if (vTimer) return; vTimer = setTimeout(function () { vTimer = null; vFlush(); }, 1500); }
+  function vAdd(k, str, legacy) {
+    var arr = jp(str); if (!Array.isArray(arr)) return;
+    var v = vRead(), m = v[k] = v[k] || {};
+    arr.forEach(function (x) {
+      if (!x || typeof x !== "object" || x.id == null) return;
+      var id = String(x.id), e = m[id];
+      m[id] = { i: x, L: (legacy && (!e || e.L)) ? 1 : 0 };
+    });
+    vSave();
+  }
+  function tombSet() {
+    var s = {};
+    var a = jp(localStorage.getItem(TOMB)); if (Array.isArray(a)) a.forEach(function (t) { if (t && t.id) s[t.id] = 1; });
+    ["rb2:trash", "rb2:rangpur:trash"].forEach(function (tk) {
+      var tl = jp(localStorage.getItem(tk)); if (!Array.isArray(tl)) return;
+      tl.forEach(function (t) { if (t && t.kind === "delete" && t.item && t.item.id != null && COLL2KEY[t.coll]) s[COLL2KEY[t.coll] + "|" + t.item.id] = 1; });
+    });
+    return s;
+  }
+  function tombAdd(ids) {
+    if (!ids.length) return;
+    var a = jp(localStorage.getItem(TOMB)); if (!Array.isArray(a)) a = [];
+    var have = {}; a.forEach(function (t) { if (t && t.id) have[t.id] = 1; });
+    var at = Date.now(), add = ids.filter(function (id) { return !have[id]; }).map(function (id) { return { id: id, at: at }; });
+    if (!add.length) return;
+    var old = at - 50 * 86400000;
+    a = a.concat(add).filter(function (t) { return t && (t.at || 0) > old; });
+    if (a.length > 6000) a = a.slice(a.length - 6000);
+    localStorage.setItem(TOMB, JSON.stringify(a));
+  }
+  function tombDel(ids) {
+    var a = jp(localStorage.getItem(TOMB)); if (!Array.isArray(a) || !ids.length) return;
+    var del = {}; ids.forEach(function (id) { del[id] = 1; });
+    var b = a.filter(function (t) { return !(t && del[t.id]); });
+    if (b.length !== a.length) localStorage.setItem(TOMB, JSON.stringify(b));
+  }
+  /* har likhai par: tijori mein copy; jaan boojh kar delete ho to tomb */
+  function watchWrite(k, v, prev, local) {
+    try {
+      if (/^rb2:(?:rangpur:)?trash$/.test(k)) {
+        var tl = jp(v), ids = [];
+        if (Array.isArray(tl)) tl.forEach(function (t) { if (t && t.kind === "delete" && t.item && t.item.id != null && COLL2KEY[t.coll]) ids.push(COLL2KEY[t.coll] + "|" + t.item.id); });
+        if (local) tombAdd(ids);
+        return;
+      }
+      if (!WATCH.test(k)) return;
+      if (local && prev && (window.rbClearing || Date.now() - lastTouch < 15000)) {
+        var gone = removedItems(prev, v), now = jp(v);
+        if (gone.length && (window.rbClearing || gone.length > 30 || (Array.isArray(now) && now.length === 0))) {
+          tombAdd(gone.map(function (x) { return tName(k) + "|" + x.id; })); /* data saaf - wapas na aaye */
+        }
+      }
+      if (local && Date.now() - lastTouch < 15000) {
+        /* Recycle Bin se wapas laayi gayi entry - tomb se nikalo taake dobara na mite */
+        var back = removedItems(v, prev || "[]");
+        if (back.length) tombDel(back.map(function (x) { return tName(k) + "|" + x.id; }));
+      }
+      vAdd(k, v, false);
+    } catch (e) {}
+  }
+  /* ghaib entry wapas: list mein nahi, tomb mein nahi, aur 90 second se ghaib */
+  function vCheck() {
+    if (!pushFn) return;
+    var v = vRead(), tomb = tombSet(), now = Date.now(), back = 0, dirty = false;
+    Object.keys(v).forEach(function (k) {
+      if (!WATCH.test(k)) return;
+      var m = v[k] || {}, cur = idMap(localStorage.getItem(k)), nm = tName(k);
+      Object.keys(m).forEach(function (id) {
+        var e = m[id];
+        if (!e || !e.i) { delete m[id]; dirty = true; return; }
+        if (cur[id]) { if (e.miss) { delete e.miss; dirty = true; } return; }
+        if (tomb[nm + "|" + id]) { delete m[id]; dirty = true; return; }
+        if (e.L && itemDay(e.i) < LEGACY_FROM) return; /* purani (06 Dec se pehle) - khud se nahi */
+        if (!e.miss) { e.miss = now; dirty = true; return; }
+        if (now - e.miss < 90000) return;
+        if (putBack(k, e.i)) back++;
+        delete e.miss; dirty = true;
+      });
+    });
+    if (dirty) vSave();
+    if (back) { note(back + " ghaib entry wapas aa gayi"); onRestored(); }
+  }
+  /* app khulte hi, cloud ka data aane se PEHLE: is phone par jo kuch para hai sab tijori mein */
+  (function vBoot() {
+    try {
+      var legacy = !localStorage.getItem(VFLAG);
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && WATCH.test(k)) vAdd(k, localStorage.getItem(k), legacy);
+      }
+      vFlush();
+      if (legacy) rawSet(VFLAG, String(Date.now()));
+    } catch (e) {}
+  })();
+
   var onStale = function () {};
   localStorage.setItem = function (k, v) {
     var prev = localStorage.getItem(k);
@@ -327,6 +455,7 @@
     }
     if (isShared(k) && prev !== v) logGone(k, prev, v, "delete");
     rawSet(k, v);
+    if (isShared(k) && prev !== v) watchWrite(k, v, prev, true);
     if (!isShared(k) || prev === v) return;
     /* app khulte waqt apni khali halat likhti hai - wo pending nahi; asal entry (touch ke baad) pending */
     if (pushFn || lastTouch > 0) markPending(k, prev);
@@ -336,6 +465,7 @@
     var prev = localStorage.getItem(k);
     if (isShared(k) && prev !== null) logGone(k, prev, null, "delete");
     rawDel(k);
+    if (isShared(k) && prev !== null) watchWrite(k, "[]", prev, true);
     if (!isShared(k) || prev === null) return;
     if (pushFn || lastTouch > 0) markPending(k, prev);
     if (pushFn) pushFn(k); else pendingBadge();
@@ -448,6 +578,34 @@
        one. Flips to true once, right after the first snapshot is handled. */
     var readyToPush = false;
 
+    function dropTomb(k, str) {
+      var a = jp(str); if (!Array.isArray(a)) return str;
+      var t = tombSet(), nm = tName(k);
+      var b = a.filter(function (x) { return !(x && x.id != null && t[nm + "|" + x.id]); });
+      return b.length === a.length ? str : JSON.stringify(b);
+    }
+    /* ROZANA BACKUP (cloud par): har din ka pehla khulne wala phone poori list ki copy rakhta hai -
+       pichle 3 din ki copy hamesha mojood (~bk__0/1/2). app ke data mein nahi aati, sirf bachao ke liye. */
+    function dailyBackup() {
+      var today = dayStr(0), slot = Math.floor(Date.now() / 86400000) % 3;
+      var parts = { a: {}, b: {} }, any = false;
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || !WATCH.test(k)) continue;
+        parts[k.indexOf("rb2:rangpur:") === 0 ? "b" : "a"][k] = localStorage.getItem(k); any = true;
+      }
+      if (!any) return;
+      Object.keys(parts).forEach(function (p) {
+        var ref = col.doc("~bk__" + slot + "__" + p);
+        ref.get().then(function (doc) {
+          if (doc.exists && (doc.data() || {}).day === today) return;
+          var v = JSON.stringify(parts[p]);
+          if (v.length > 950000) return;
+          return ref.set({ day: today, v: v, dev: DEV, at: Date.now() });
+        }).catch(function () {});
+      });
+    }
+
     function sendNow(k) {
       /* cloud par bhejne se pehle cloud ki taaza halat parho; agar beech mein kisi aur phone ne
          isi list mein entry ki ho to dono mila kar bhejo - kisi ki entry na mite (pehle seedha likh deta tha) */
@@ -458,7 +616,10 @@
           var d = doc.exists ? (doc.data() || {}) : {};
           var remote = typeof d.v === "string" && d.v !== "" ? d.v : null;
           var hasBase = localStorage.getItem("rbsync:base:" + k) !== null;
-          if (hasBase && remote !== null && remote !== orig && remote !== getBase(k)) sent = merge3(getBase(k), orig, remote);
+          if (hasBase && remote !== null && remote !== orig && remote !== getBase(k)) sent = WATCH.test(k) ? dropTomb(k, merge3(getBase(k), orig, remote)) : merge3(getBase(k), orig, remote);
+          /* base na ho (phone mein jagah kam / purana phone) to pehle seedha likh deta tha - cloud ki entries mit jati thin.
+             ab hamesha dono mila kar (sirf jaan boojh kar delete ki hui bahar) */
+          else if (!hasBase && remote !== null && remote !== orig && WATCH.test(k)) sent = dropTomb(k, merge3(null, orig, remote));
           tx.set(ref, { v: sent === null ? "" : sent, dev: DEV, at: Date.now() });
         });
       })
@@ -467,8 +628,8 @@
           if (sent !== orig) {
             /* cloud wali dusri entries bhi is phone par le aao */
             remember(k, cur);
-            if (cur === orig) { logGone(k, cur, sent, "cloud"); rawSet(k, sent); clearPending(k); }
-            else { var m2 = merge3(orig, cur, sent); logGone(k, cur, m2, "cloud"); rawSet(k, m2); setBase(k, sent); push(k); }
+            if (cur === orig) { logGone(k, cur, sent, "cloud"); rawSet(k, sent); watchWrite(k, sent, cur, false); clearPending(k); }
+            else { var m2 = WATCH.test(k) ? dropTomb(k, merge3(orig, cur, sent)) : merge3(orig, cur, sent); logGone(k, cur, m2, "cloud"); rawSet(k, m2); watchWrite(k, m2, cur, false); setBase(k, sent); push(k); }
             setTimeout(refresh, 2000);
           } else {
             /* cloud tak pahunch gaya - agar beech mein dobara nahi badla to pending khatam */
@@ -518,10 +679,11 @@
     /* internet kamzor ho aur cloud ka jawab na aaye to app phir bhi khul jaye - entry pending rahe gi */
     var shownEarly = false;
     setTimeout(function () { if (first) { shownEarly = true; showApp(); pendingBadge(); note("Internet kamzor - entry pending rahe gi, internet aate hi chali jaye gi"); } }, 8000);
-    col.onSnapshot(function (snap) {
+    col.where(firebase.firestore.FieldPath.documentId(), "<", "~").onSnapshot(function (snap) {
       var changed = 0;
       snap.docChanges().forEach(function (ch) {
         if (ch.type === "removed") return;
+        if (ch.doc.id.indexOf("rescue__") === 0 || ch.doc.id.charAt(0) === "~") return; /* copy / rozana backup - app ka data nahi */
         var d = ch.doc.data() || {};
         if (d.dev === DEV) return;
         if (typeof d.v !== "string") return;
@@ -531,13 +693,15 @@
         if (isPending(k)) {
           /* is phone ki pending entry + cloud ka naya data - dono mila do, kuch zaya na ho */
           var mg = merge3(getBase(k), loc, d.v);
+          if (WATCH.test(k)) mg = dropTomb(k, mg); /* Recycle Bin mein delete ki hui wapas na aaye */
           setBase(k, d.v);
-          if (mg !== loc) { remember(k, loc); logGone(k, loc, mg, "cloud"); rawSet(k, mg); changed++; }
+          if (mg !== loc) { remember(k, loc); logGone(k, loc, mg, "cloud"); rawSet(k, mg); watchWrite(k, mg, loc, false); changed++; }
           return;
         }
         remember(k, loc);
         logGone(k, loc, d.v, "cloud");
         rawSet(k, d.v);
+        watchWrite(k, d.v, loc, false);
         changed++;
       });
       if (first) {
@@ -551,6 +715,9 @@
         pendingBadge();
         setTimeout(checkGone, 25000);
         setTimeout(function () { try { recoverOnce(); } catch (e) {} }, 6000);
+        setTimeout(function () { try { vCheck(); } catch (e) {} }, 40000);
+        setInterval(function () { try { vCheck(); } catch (e) {} }, 60000);
+        setTimeout(function () { try { dailyBackup(); } catch (e) {} }, 60000);
         if (changed) {
           /* pending cloud par bhej kar phir reload (zyada se zyada 5 second intezar) */
           Promise.race([fl, new Promise(function (ok) { setTimeout(ok, 5000); })]).then(function () { if (shownEarly) refresh(); else location.reload(); });
