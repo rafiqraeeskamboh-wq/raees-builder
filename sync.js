@@ -307,7 +307,7 @@
   }
 
   /* Super Admin ke liye (Settings) */
-  /* DATA WAPSI (Version 274): 3-tarfa milan aur seedha likhna (tomb saaf, pending, cloud par) */
+  /* DATA WAPSI (Version 274-275): 3-tarfa milan aur seedha likhna (tomb saaf, pending, cloud par) */
   window.rbMerge3 = merge3;
   window.rbWapsiPut = function (writes, tombAddIds, tombDelIds) {
     tombDel(tombDelIds || []);
@@ -583,7 +583,7 @@
   /* ---------- data sync ---------- */
   function begin(db, auth) {
     var col = db.collection("rb");
-    /* DATA WAPSI (Version 274): cloud ki rozana copy (~bk__0/1/2) parho - Super Admin ka "Data wapsi" */
+    /* DATA WAPSI (Version 274-275): cloud ki rozana copy (~bk__0/1/2) parho - Super Admin ka "Data wapsi" */
     window.rbCloudCopies = function () {
       var jobs = [];
       [0, 1, 2].forEach(function (s) {

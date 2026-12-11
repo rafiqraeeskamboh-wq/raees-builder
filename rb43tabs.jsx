@@ -4657,16 +4657,11 @@ function RbMissingSuppliers() {
     </div>
   );
 }
-/* ---------- DATA WAPSI (Version 274) ----------
-   "Pichla backup wapas layein" dabane se abhi wala data purane backup se badal gaya tha.
-   Cloud par rozana copy (~bk) mein restore se pehle ka data hai. Milan 3-tarfa:
-   base = jo backup restore hua, is phone ka abhi ka data, aur cloud copy.
-   - restore ke baad nayi / badli entry rahe gi
-   - jo entry restore ne hata di thi (baqaya bill, labour khata...) wapas aaye gi, nayi halat (wasooli) ke sath
-   - jo purani entry sirf restore se wapas aa gayi thi aur copy mein nahi - Recycle Bin mein (wahan se wapas la sakte hain)
-   - supplier ka data kabhi nahi hatta */
+/* ---------- DATA WAPSI (Version 275) ----------
+   Clear data ya "Pichla backup wapas layein" se gum hua data wapas: is phone par pade backup (clear se pehle wala)
+   aur cloud ki rozana copy (~bk) - sab mila kar jo entry abhi app mein nahi woh wapas (bill poore, wasooli ke sath).
+   abhi wali koi entry kabhi nahi hatti. */
 var RB_WAPSI_LISTS = ["sales", "gate-passes", "labourers", "labour-work", "labour-payments", "advances", "expenses", "cash-adjust", "cash-transfers", "parties", "party-log", "stock-log", "returns", "site-wastage", "wastage-log", "conversion-log", "suppliers", "purchases", "supplier-payments"];
-var RB_WAPSI_KEEP = { suppliers: 1, purchases: 1, "supplier-payments": 1 };
 var RB_WAPSI_COLL = { sales: "sales", "stock-log": "stockLog", suppliers: "suppliers", purchases: "purchases", "supplier-payments": "supplierPayments", advances: "advances", expenses: "expenses", "cash-transfers": "transfers", "cash-adjust": "cashAdjust", parties: "parties", "party-log": "partyLog", labourers: "labourers", "labour-work": "labourWork", "labour-payments": "labourPayments", "gate-passes": "gatePasses", "wastage-log": "wastageLog", "conversion-log": "conversionLog", returns: "returnLog", "site-wastage": "siteWaste" };
 function rbWJ(s) { try { return typeof s === "string" ? JSON.parse(s) : s; } catch (e) { return null; } }
 function rbWapsiSummary(get) {
@@ -4675,62 +4670,74 @@ function rbWapsiSummary(get) {
   sales.forEach(function (s) { if (!s) return; baq += Math.max(0, Number(s.dues) || 0); top = Math.max(top, Number(s.serial) || 0); });
   return { bills: sales.length, baqaya: baq, lastBill: top, labour: arr("labour-work").length, labourPay: arr("labour-payments").length, expenses: arr("expenses").length, advances: arr("advances").length };
 }
-function rbWapsiPlan(st, copy, ref, merge3) {
-  var writes = {}, tombA = [], tombD = [], trashAdd = [], back = 0, gone = 0, at = new Date().toISOString();
-  RB_WAPSI_LISTS.forEach(function (n) {
-    var k = rbKeyFor(st, n), S = copy[k];
-    if (typeof S !== "string") return;
-    var C = localStorage.getItem(k), B = ref && typeof ref[n] === "string" ? ref[n] : null;
-    var out = merge3(B, C === null ? "[]" : C, S);
+/* sab copies (is phone ke backup + cloud ki rozana copy) mila kar: jo entry abhi app mein nahi woh wapas.
+   abhi wali (clear / restore ke baad ki nayi) entry kabhi nahi hatti; ek hi bill do copy mein ho to dono ki wasooli rahe */
+function rbWapsiSources(st) {
+  var out = [];
+  try {
+    var ks = []; for (var i = 0; i < localStorage.length; i++) ks.push(localStorage.key(i));
+    ks.forEach(function (k) {
+      if (!k || k.indexOf("raees-backup-") !== 0) return;
+      var b = rbWJ(localStorage.getItem(k)); if (!b || typeof b !== "object") return;
+      var d = null;
+      if (b.data && (b.store || "himmat") === st) d = b.data;
+      if (b.stores && b.stores[st]) d = b.stores[st];
+      if (!d) return;
+      var data = {}; Object.keys(d).forEach(function (n) { data[rbKeyFor(st, n)] = typeof d[n] === "string" ? d[n] : JSON.stringify(d[n]); });
+      out.push({ id: "L" + k, label: "Is phone ka backup", at: Date.parse(b.at) || 0, day: String(b.at || "").slice(0, 10), data: data });
+    });
+  } catch (e) {}
+  return out;
+}
+function rbWapsiPlan(st, sources, merge3) {
+  var writes = {}, tombD = [], back = 0, backBy = {};
+  var src = sources.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); }); /* nayi copy pehle */
+  RB_WAPSI_LISTS.concat(["day-verify"]).forEach(function (n) {
+    var k = rbKeyFor(st, n), acc = null;
+    src.forEach(function (c) { var v = c.data[k]; if (typeof v !== "string") return; acc = acc === null ? v : merge3(null, acc, v); });
+    if (acc === null) return;
+    var C = localStorage.getItem(k);
+    if (n === "day-verify") { var dv = merge3(null, C === null ? "{}" : C, acc); if (dv !== C) writes[k] = dv; return; }
+    var out = merge3(null, C === null ? "[]" : C, acc);
     var Ca = rbWJ(C) || [], Oa = rbWJ(out);
     if (!Array.isArray(Oa) || !Array.isArray(Ca)) return;
-    var om = {}; Oa.forEach(function (x) { if (x && x.id != null) om[String(x.id)] = 1; });
     var cm = {}; Ca.forEach(function (x) { if (x && x.id != null) cm[String(x.id)] = 1; });
-    var removed = Ca.filter(function (x) { return x && x.id != null && !om[String(x.id)]; });
-    if (removed.length && RB_WAPSI_KEEP[n]) { Oa = removed.concat(Oa); removed = []; }
-    Oa.forEach(function (x) { if (x && x.id != null && !cm[String(x.id)]) { back++; tombD.push(n + "|" + x.id); } });
-    removed.forEach(function (x) { gone++; tombA.push(n + "|" + x.id); trashAdd.push({ id: rbUid(), at: at, by: "Data wapsi", kind: "delete", coll: RB_WAPSI_COLL[n], item: x }); });
-    var str = JSON.stringify(Oa);
-    if (str !== C) writes[k] = str;
+    Oa.forEach(function (x) { if (x && x.id != null && !cm[String(x.id)]) { back++; backBy[n] = (backBy[n] || 0) + 1; tombD.push(n + "|" + x.id); } });
+    if (out !== C) writes[k] = out;
   });
-  var outSales = writes[rbKeyFor(st, "sales")] ? rbWJ(writes[rbKeyFor(st, "sales")]) : null;
-  if (Array.isArray(outSales)) {
-    var mx = 0; outSales.forEach(function (s) { mx = Math.max(mx, Number(s && s.serial) || 0); });
-    var ns = Number(rbWJ(localStorage.getItem(rbKeyFor(st, "next-serial")))) || 1;
-    if (mx + 1 > ns) writes[rbKeyFor(st, "next-serial")] = JSON.stringify(mx + 1);
-  }
-  if (trashAdd.length) {
-    var tk = rbKeyFor(st, "trash"), tl = rbWJ(localStorage.getItem(tk)); if (!Array.isArray(tl)) tl = [];
-    writes[tk] = JSON.stringify(trashAdd.concat(tl).slice(0, 2000));
-  }
-  return { writes: writes, tombAdd: tombA, tombDel: tombD, back: back, gone: gone };
+  var mo = rbKeyFor(st, "material-opening"), moC = rbWJ(localStorage.getItem(mo));
+  if (!moC || !Object.keys(moC).length) { for (var i = 0; i < src.length; i++) { var m = rbWJ(src[i].data[mo]); if (m && typeof m === "object" && Object.keys(m).length) { writes[mo] = JSON.stringify(m); break; } } }
+  var sk = rbKeyFor(st, "sales"), fs = rbWJ(writes[sk] || localStorage.getItem(sk)), mx = 0, seen = {}, dup = [];
+  if (Array.isArray(fs)) fs.forEach(function (s) { var x = Number(s && s.serial) || 0; if (!x || (s && s.isOpening)) return; mx = Math.max(mx, x); if (seen[x] && dup.indexOf(x) < 0) dup.push(x); seen[x] = 1; });
+  var ns = Number(rbWJ(localStorage.getItem(rbKeyFor(st, "next-serial")))) || 1;
+  if (mx + 1 > ns) writes[rbKeyFor(st, "next-serial")] = JSON.stringify(mx + 1);
+  return { writes: writes, tombDel: tombD, back: back, backBy: backBy, dup: dup };
 }
 function RbDataWapsi() {
   var a = React.useState(null), copies = a[0], setCopies = a[1];
   var b = React.useState(""), msg = b[0], setMsg = b[1];
   var c = React.useState(false), busy = c[0], setBusy = c[1];
   var st = RB_STORE, stName = st === "rangpur" ? "Rangpur" : "Himmat";
-  var ref = (function () { var r = rbWJ(localStorage.getItem("raees-backup-" + st)); return r && r.data ? r : null; })();
-  function load() {
-    if (typeof window.rbCloudCopies !== "function") { setMsg("Cloud se rabta nahi - internet check karein, phir app dobara kholein"); return; }
-    setBusy(true); setMsg("Cloud ki copy dhoond raha hai...");
-    window.rbCloudCopies().then(function (l) { setBusy(false); setCopies(l || []); setMsg((l || []).length ? "" : "Cloud par koi rozana copy nahi mili"); })
-      .catch(function () { setBusy(false); setMsg("Cloud ki copy nahi mil saki - internet check karein"); });
-  }
-  function apply(cp) {
-    var sm = rbWapsiSummary(function (n) { return cp.data[rbKeyFor(st, n)]; });
-    if (!window.confirm(stName + " store: " + rbDate(cp.day) + " wali copy se data wapas layein?\n\nBills " + sm.bills + ", Baqaya Rs " + rbMoney(sm.baqaya) + ", Labour kaam " + sm.labour + "\n\nRestore ke baad ki nayi entries nahi mitein gi.")) return;
+  var local = rbWapsiSources(st);
+  React.useEffect(function () {
+    if (typeof window.rbCloudCopies !== "function") { setCopies([]); return; }
+    window.rbCloudCopies().then(function (l) { setCopies((l || []).map(function (cp) { return { id: "C" + cp.slot, label: "Cloud copy", at: cp.at, day: cp.day, data: cp.data }; })); }).catch(function () { setCopies([]); });
+  }, []);
+  var all = local.concat(copies || []);
+  function apply() {
+    if (copies === null) { setMsg("Cloud ki copy aa rahi hai - thora intezar karein"); return; }
+    if (!all.length) { setMsg("Koi backup ya cloud copy nahi mili"); return; }
+    var plan = rbWapsiPlan(st, all, window.rbMerge3);
+    if (!plan.back && !Object.keys(plan.writes).length) { setMsg("Koi gum entry nahi mili - sab pehle se app mein hai"); return; }
+    var bb = plan.backBy;
+    if (!window.confirm(stName + " store mein ye wapas aaye ga:\n\nBills " + (bb.sales || 0) + "\nLabour kaam " + (bb["labour-work"] || 0) + ", Labour adaigi " + (bb["labour-payments"] || 0) + ", Mazdoor " + (bb.labourers || 0) + "\nKharcha " + (bb.expenses || 0) + ", Advance " + (bb.advances || 0) + "\nGate pass " + (bb["gate-passes"] || 0) + ", Stock " + (bb["stock-log"] || 0) + "\n\nAbhi wali koi entry nahi mitti. Wapas layein?")) return;
     try { localStorage.setItem("raees-backup-pre-wapsi-" + st, JSON.stringify(rbMakeBackupFor(st))); } catch (e) {}
-    var plan = rbWapsiPlan(st, cp.data, ref ? ref.data : null, window.rbMerge3);
-    if (!Object.keys(plan.writes).length) { setMsg("Kuch badalne ki zaroorat nahi - data pehle se is copy jaisa hai"); return; }
     window.rbClearing = true; /* app ki purani halat beech mein dobara na likhi jaye */
-    try { window.rbWapsiPut(plan.writes, plan.tombAdd, plan.tombDel); }
+    try { window.rbWapsiPut(plan.writes, [], plan.tombDel); }
     catch (e) { window.rbClearing = false; setMsg("Data wapas nahi aa saka"); return; }
-    var dup = [], seen = {}, fs = rbWJ(plan.writes[rbKeyFor(st, "sales")]);
-    if (Array.isArray(fs)) fs.forEach(function (s) { var n = Number(s && s.serial) || 0; if (!n) return; if (seen[n] && dup.indexOf(n) < 0) dup.push(n); seen[n] = 1; });
     setBusy(true);
-    setMsg(plan.back + " entry wapas aa gayi" + (plan.gone ? ", " + plan.gone + " purani entry Recycle Bin mein" : "") + (dup.length ? ". Dhyan: in bill number par do bill hain: #" + dup.join(", #") : "") + ". App dobara khul rahi hai...");
-    setTimeout(function () { location.reload(); }, dup.length ? 12000 : 4000);
+    setMsg(plan.back + " entry wapas aa gayi" + (plan.dup.length ? ". Dhyan: in bill number par do bill hain (clear ke baad naye bill bhi 1 se bane): #" + plan.dup.join(", #") : "") + ". App dobara khul rahi hai...");
+    setTimeout(function () { location.reload(); }, plan.dup.length ? 15000 : 4000);
   }
   var now = rbWapsiSummary(function (n) { return localStorage.getItem(rbKeyFor(st, n)); });
   function box(title, sm, color) {
@@ -4744,20 +4751,16 @@ function RbDataWapsi() {
   }
   return (
     <div style={{ marginTop: 14, paddingTop: 10, borderTop: "1px dashed #3A362C" }}>
-      <div style={{ fontSize: 12.5, color: TC.cream, fontWeight: 800, marginBottom: 4 }}>Data wapsi ({stName} store) - restore se pehle wala data</div>
-      <div style={{ fontSize: 11, color: "#A39C8A", marginBottom: 8 }}>Cloud par rozana copy se awam ka baqaya, labour khata aur baqi entries wapas. Restore ke baad ki nayi entries rahein gi. Supplier data nahi hatta.</div>
+      <div style={{ fontSize: 12.5, color: TC.cream, fontWeight: 800, marginBottom: 4 }}>Data wapsi ({stName} store) - gum hua data wapas</div>
+      <div style={{ fontSize: 11, color: "#A39C8A", marginBottom: 8 }}>Clear ya restore se gum hue bills (poore, wasooli ke sath), baqaya, labour khata, day book - is phone ke backup aur cloud ki rozana copy se. Abhi wali koi entry nahi mitti.</div>
       <div style={{ background: "#2A2620", borderRadius: 8, padding: 10, marginBottom: 8 }}>{box("Abhi app mein", now, TC.cream)}</div>
-      {copies === null ? <button disabled={busy} onClick={load} style={{ width: "100%", padding: "11px", borderRadius: 8, border: "none", background: TC.success, color: TC.cream, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Cloud ki copy dekhein</button> : null}
-      {(copies || []).map(function (cp) {
+      {all.map(function (cp) {
         var sm = rbWapsiSummary(function (n) { return cp.data[rbKeyFor(st, n)]; });
         var tm = cp.at ? new Date(cp.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
-        return (
-          <div key={cp.slot} style={{ background: "#2A2620", borderRadius: 8, padding: 10, marginBottom: 8, borderLeft: "4px solid " + TC.success }}>
-            {box("Copy: " + rbDate(cp.day) + (tm ? " · " + tm : ""), sm, "#C9D6B8")}
-            <button disabled={busy || !sm.bills} onClick={function () { apply(cp); }} style={{ width: "100%", marginTop: 8, padding: "10px", borderRadius: 8, border: "none", background: sm.bills ? TC.success : "#3A362C", color: TC.cream, fontSize: 12.5, fontWeight: 800, cursor: "pointer" }}>Is copy se data wapas layein</button>
-          </div>
-        );
+        return <div key={cp.id} style={{ background: "#2A2620", borderRadius: 8, padding: 10, marginBottom: 8, borderLeft: "4px solid " + TC.success }}>{box(cp.label + ": " + rbDate(cp.day) + (tm ? " · " + tm : ""), sm, "#C9D6B8")}</div>;
       })}
+      {copies === null ? <div style={{ fontSize: 11, color: "#A39C8A", marginBottom: 8 }}>Cloud ki copy dhoond raha hai...</div> : null}
+      <button disabled={busy || copies === null} onClick={apply} style={{ width: "100%", padding: "12px", borderRadius: 8, border: "none", background: TC.success, color: TC.cream, fontSize: 13, fontWeight: 800, cursor: "pointer", opacity: copies === null ? 0.6 : 1 }}>Sab gum data wapas layein</button>
       {msg ? <div style={{ fontSize: 12, color: "#E8C9B8", marginTop: 6 }}>{msg}</div> : null}
     </div>
   );
