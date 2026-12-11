@@ -755,6 +755,8 @@
         setTimeout(function () { try { vCheck(); } catch (e) {} }, 40000);
         setInterval(function () { try { vCheck(); } catch (e) {} }, 60000);
         setTimeout(function () { try { dailyBackup(); } catch (e) {} }, 60000);
+        setTimeout(function () { try { if (window.rbAutoWapsi) window.rbAutoWapsi(note); } catch (e) {} }, 12000);
+        setTimeout(function () { try { if (window.rbAutoWapsi) window.rbAutoWapsi(note); } catch (e) {} }, 40000); /* Version 276: Himmat ka clear hua data khud wapas (ek dafa) */
         if (changed) {
           /* pending cloud par bhej kar phir reload (zyada se zyada 5 second intezar) */
           Promise.race([fl, new Promise(function (ok) { setTimeout(ok, 5000); })]).then(function () { if (shownEarly) refresh(); else location.reload(); });

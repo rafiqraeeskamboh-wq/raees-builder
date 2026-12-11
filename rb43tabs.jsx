@@ -4713,6 +4713,30 @@ function rbWapsiPlan(st, sources, merge3) {
   if (mx + 1 > ns) writes[rbKeyFor(st, "next-serial")] = JSON.stringify(mx + 1);
   return { writes: writes, tombDel: tombD, back: back, backBy: backBy, dup: dup };
 }
+/* Version 276: Himmat store mein 11 Dec ko "Sab kuch" clear hua - app khulte hi khud (bina button) gum data wapas.
+   har phone par: is phone ka backup (clear se pehle) + cloud ki rozana copy. sirf 11-12 Dec tak, har phone ek dafa. */
+window.rbAutoWapsi = function (note) {
+  var FLAG = "rbsync:auto-wapsi-himmat-1211", st = "himmat";
+  if (localStorage.getItem(FLAG)) return;
+  var d = new Date(), today = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  if (today > "2026-12-12") return;
+  if (typeof window.rbCloudCopies !== "function" || typeof window.rbWapsiPut !== "function") return;
+  if (document.querySelector("input:focus, textarea:focus, select:focus")) { setTimeout(function () { window.rbAutoWapsi(note); }, 20000); return; }
+  window.rbCloudCopies().then(function (l) {
+    var cloud = (l || []).map(function (cp) { return { id: "C" + cp.slot, at: cp.at, day: cp.day, data: cp.data }; });
+    var all = rbWapsiSources(st).concat(cloud);
+    if (!all.length) return;
+    var plan = rbWapsiPlan(st, all, window.rbMerge3);
+    try { localStorage.setItem(FLAG, JSON.stringify({ at: Date.now(), back: plan.back })); } catch (e) {}
+    if (!plan.back && !Object.keys(plan.writes).length) return;
+    try { localStorage.setItem("raees-backup-pre-wapsi-" + st, JSON.stringify(rbMakeBackupFor(st))); } catch (e) {}
+    window.rbClearing = true;
+    window.rbWapsiPut(plan.writes, [], plan.tombDel);
+    var bb = plan.backBy;
+    if (note) note("Himmat: " + (bb.sales || 0) + " bill, " + ((bb["labour-work"] || 0) + (bb["labour-payments"] || 0)) + " labour entry aur baqi " + Math.max(0, plan.back - (bb.sales || 0) - (bb["labour-work"] || 0) - (bb["labour-payments"] || 0)) + " entry wapas aa gayi. App dobara khul rahi hai...");
+    setTimeout(function () { location.reload(); }, 6000);
+  }).catch(function () {});
+};
 function RbDataWapsi() {
   var a = React.useState(null), copies = a[0], setCopies = a[1];
   var b = React.useState(""), msg = b[0], setMsg = b[1];
