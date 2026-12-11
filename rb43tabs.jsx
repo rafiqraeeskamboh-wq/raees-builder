@@ -4657,6 +4657,111 @@ function RbMissingSuppliers() {
     </div>
   );
 }
+/* ---------- DATA WAPSI (Version 274) ----------
+   "Pichla backup wapas layein" dabane se abhi wala data purane backup se badal gaya tha.
+   Cloud par rozana copy (~bk) mein restore se pehle ka data hai. Milan 3-tarfa:
+   base = jo backup restore hua, is phone ka abhi ka data, aur cloud copy.
+   - restore ke baad nayi / badli entry rahe gi
+   - jo entry restore ne hata di thi (baqaya bill, labour khata...) wapas aaye gi, nayi halat (wasooli) ke sath
+   - jo purani entry sirf restore se wapas aa gayi thi aur copy mein nahi - Recycle Bin mein (wahan se wapas la sakte hain)
+   - supplier ka data kabhi nahi hatta */
+var RB_WAPSI_LISTS = ["sales", "gate-passes", "labourers", "labour-work", "labour-payments", "advances", "expenses", "cash-adjust", "cash-transfers", "parties", "party-log", "stock-log", "returns", "site-wastage", "wastage-log", "conversion-log", "suppliers", "purchases", "supplier-payments"];
+var RB_WAPSI_KEEP = { suppliers: 1, purchases: 1, "supplier-payments": 1 };
+var RB_WAPSI_COLL = { sales: "sales", "stock-log": "stockLog", suppliers: "suppliers", purchases: "purchases", "supplier-payments": "supplierPayments", advances: "advances", expenses: "expenses", "cash-transfers": "transfers", "cash-adjust": "cashAdjust", parties: "parties", "party-log": "partyLog", labourers: "labourers", "labour-work": "labourWork", "labour-payments": "labourPayments", "gate-passes": "gatePasses", "wastage-log": "wastageLog", "conversion-log": "conversionLog", returns: "returnLog", "site-wastage": "siteWaste" };
+function rbWJ(s) { try { return typeof s === "string" ? JSON.parse(s) : s; } catch (e) { return null; } }
+function rbWapsiSummary(get) {
+  function arr(n) { var a = rbWJ(get(n)); return Array.isArray(a) ? a : []; }
+  var sales = arr("sales"), baq = 0, top = 0;
+  sales.forEach(function (s) { if (!s) return; baq += Math.max(0, Number(s.dues) || 0); top = Math.max(top, Number(s.serial) || 0); });
+  return { bills: sales.length, baqaya: baq, lastBill: top, labour: arr("labour-work").length, labourPay: arr("labour-payments").length, expenses: arr("expenses").length, advances: arr("advances").length };
+}
+function rbWapsiPlan(st, copy, ref, merge3) {
+  var writes = {}, tombA = [], tombD = [], trashAdd = [], back = 0, gone = 0, at = new Date().toISOString();
+  RB_WAPSI_LISTS.forEach(function (n) {
+    var k = rbKeyFor(st, n), S = copy[k];
+    if (typeof S !== "string") return;
+    var C = localStorage.getItem(k), B = ref && typeof ref[n] === "string" ? ref[n] : null;
+    var out = merge3(B, C === null ? "[]" : C, S);
+    var Ca = rbWJ(C) || [], Oa = rbWJ(out);
+    if (!Array.isArray(Oa) || !Array.isArray(Ca)) return;
+    var om = {}; Oa.forEach(function (x) { if (x && x.id != null) om[String(x.id)] = 1; });
+    var cm = {}; Ca.forEach(function (x) { if (x && x.id != null) cm[String(x.id)] = 1; });
+    var removed = Ca.filter(function (x) { return x && x.id != null && !om[String(x.id)]; });
+    if (removed.length && RB_WAPSI_KEEP[n]) { Oa = removed.concat(Oa); removed = []; }
+    Oa.forEach(function (x) { if (x && x.id != null && !cm[String(x.id)]) { back++; tombD.push(n + "|" + x.id); } });
+    removed.forEach(function (x) { gone++; tombA.push(n + "|" + x.id); trashAdd.push({ id: rbUid(), at: at, by: "Data wapsi", kind: "delete", coll: RB_WAPSI_COLL[n], item: x }); });
+    var str = JSON.stringify(Oa);
+    if (str !== C) writes[k] = str;
+  });
+  var outSales = writes[rbKeyFor(st, "sales")] ? rbWJ(writes[rbKeyFor(st, "sales")]) : null;
+  if (Array.isArray(outSales)) {
+    var mx = 0; outSales.forEach(function (s) { mx = Math.max(mx, Number(s && s.serial) || 0); });
+    var ns = Number(rbWJ(localStorage.getItem(rbKeyFor(st, "next-serial")))) || 1;
+    if (mx + 1 > ns) writes[rbKeyFor(st, "next-serial")] = JSON.stringify(mx + 1);
+  }
+  if (trashAdd.length) {
+    var tk = rbKeyFor(st, "trash"), tl = rbWJ(localStorage.getItem(tk)); if (!Array.isArray(tl)) tl = [];
+    writes[tk] = JSON.stringify(trashAdd.concat(tl).slice(0, 2000));
+  }
+  return { writes: writes, tombAdd: tombA, tombDel: tombD, back: back, gone: gone };
+}
+function RbDataWapsi() {
+  var a = React.useState(null), copies = a[0], setCopies = a[1];
+  var b = React.useState(""), msg = b[0], setMsg = b[1];
+  var c = React.useState(false), busy = c[0], setBusy = c[1];
+  var st = RB_STORE, stName = st === "rangpur" ? "Rangpur" : "Himmat";
+  var ref = (function () { var r = rbWJ(localStorage.getItem("raees-backup-" + st)); return r && r.data ? r : null; })();
+  function load() {
+    if (typeof window.rbCloudCopies !== "function") { setMsg("Cloud se rabta nahi - internet check karein, phir app dobara kholein"); return; }
+    setBusy(true); setMsg("Cloud ki copy dhoond raha hai...");
+    window.rbCloudCopies().then(function (l) { setBusy(false); setCopies(l || []); setMsg((l || []).length ? "" : "Cloud par koi rozana copy nahi mili"); })
+      .catch(function () { setBusy(false); setMsg("Cloud ki copy nahi mil saki - internet check karein"); });
+  }
+  function apply(cp) {
+    var sm = rbWapsiSummary(function (n) { return cp.data[rbKeyFor(st, n)]; });
+    if (!window.confirm(stName + " store: " + rbDate(cp.day) + " wali copy se data wapas layein?\n\nBills " + sm.bills + ", Baqaya Rs " + rbMoney(sm.baqaya) + ", Labour kaam " + sm.labour + "\n\nRestore ke baad ki nayi entries nahi mitein gi.")) return;
+    try { localStorage.setItem("raees-backup-pre-wapsi-" + st, JSON.stringify(rbMakeBackupFor(st))); } catch (e) {}
+    var plan = rbWapsiPlan(st, cp.data, ref ? ref.data : null, window.rbMerge3);
+    if (!Object.keys(plan.writes).length) { setMsg("Kuch badalne ki zaroorat nahi - data pehle se is copy jaisa hai"); return; }
+    window.rbClearing = true; /* app ki purani halat beech mein dobara na likhi jaye */
+    try { window.rbWapsiPut(plan.writes, plan.tombAdd, plan.tombDel); }
+    catch (e) { window.rbClearing = false; setMsg("Data wapas nahi aa saka"); return; }
+    var dup = [], seen = {}, fs = rbWJ(plan.writes[rbKeyFor(st, "sales")]);
+    if (Array.isArray(fs)) fs.forEach(function (s) { var n = Number(s && s.serial) || 0; if (!n) return; if (seen[n] && dup.indexOf(n) < 0) dup.push(n); seen[n] = 1; });
+    setBusy(true);
+    setMsg(plan.back + " entry wapas aa gayi" + (plan.gone ? ", " + plan.gone + " purani entry Recycle Bin mein" : "") + (dup.length ? ". Dhyan: in bill number par do bill hain: #" + dup.join(", #") : "") + ". App dobara khul rahi hai...");
+    setTimeout(function () { location.reload(); }, dup.length ? 12000 : 4000);
+  }
+  var now = rbWapsiSummary(function (n) { return localStorage.getItem(rbKeyFor(st, n)); });
+  function box(title, sm, color) {
+    return (
+      <div style={{ fontSize: 11.5, color: "#D8CDA9", lineHeight: 1.6 }}>
+        <div style={{ fontSize: 12.5, color: color, fontWeight: 800 }}>{title}</div>
+        Bills {sm.bills} (aakhri #{sm.lastBill}) · Baqaya Rs {rbMoney(sm.baqaya)}<br />
+        Labour kaam {sm.labour} · Labour adaigi {sm.labourPay} · Kharcha {sm.expenses} · Advance {sm.advances}
+      </div>
+    );
+  }
+  return (
+    <div style={{ marginTop: 14, paddingTop: 10, borderTop: "1px dashed #3A362C" }}>
+      <div style={{ fontSize: 12.5, color: TC.cream, fontWeight: 800, marginBottom: 4 }}>Data wapsi ({stName} store) - restore se pehle wala data</div>
+      <div style={{ fontSize: 11, color: "#A39C8A", marginBottom: 8 }}>Cloud par rozana copy se awam ka baqaya, labour khata aur baqi entries wapas. Restore ke baad ki nayi entries rahein gi. Supplier data nahi hatta.</div>
+      <div style={{ background: "#2A2620", borderRadius: 8, padding: 10, marginBottom: 8 }}>{box("Abhi app mein", now, TC.cream)}</div>
+      {copies === null ? <button disabled={busy} onClick={load} style={{ width: "100%", padding: "11px", borderRadius: 8, border: "none", background: TC.success, color: TC.cream, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Cloud ki copy dekhein</button> : null}
+      {(copies || []).map(function (cp) {
+        var sm = rbWapsiSummary(function (n) { return cp.data[rbKeyFor(st, n)]; });
+        var tm = cp.at ? new Date(cp.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
+        return (
+          <div key={cp.slot} style={{ background: "#2A2620", borderRadius: 8, padding: 10, marginBottom: 8, borderLeft: "4px solid " + TC.success }}>
+            {box("Copy: " + rbDate(cp.day) + (tm ? " · " + tm : ""), sm, "#C9D6B8")}
+            <button disabled={busy || !sm.bills} onClick={function () { apply(cp); }} style={{ width: "100%", marginTop: 8, padding: "10px", borderRadius: 8, border: "none", background: sm.bills ? TC.success : "#3A362C", color: TC.cream, fontSize: 12.5, fontWeight: 800, cursor: "pointer" }}>Is copy se data wapas layein</button>
+          </div>
+        );
+      })}
+      {msg ? <div style={{ fontSize: 12, color: "#E8C9B8", marginTop: 6 }}>{msg}</div> : null}
+    </div>
+  );
+}
 /* Admin ke liye alert: User ne bill edit kiya - pehle kya tha, ab kya hai (bill + gate pass) */
 function RbEditAlerts(p) {
   var list = (p.alerts || []).filter(function (a) { return a && !a.seen; });
@@ -4786,6 +4891,7 @@ function RbSuperDataTools(p) {
   return (
     <div style={{ background: TC.appBg2, borderRadius: 8, padding: 12 }}>
       <div style={{ fontSize: 12, color: TC.cream, fontWeight: 700, marginBottom: 8 }}>Data (sirf Super Admin)</div>
+      <div style={{ marginBottom: 12 }}><RbDataWapsi /></div>
       {step === 0 ? (
         <div style={{ background: "#2A2620", borderRadius: 8, padding: 10 }}>
           <div style={{ fontSize: 12.5, color: TC.cream, fontWeight: 700, marginBottom: 6 }}>Data saaf karein (Clear data)</div>

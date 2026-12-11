@@ -307,6 +307,22 @@
   }
 
   /* Super Admin ke liye (Settings) */
+  /* DATA WAPSI (Version 274): 3-tarfa milan aur seedha likhna (tomb saaf, pending, cloud par) */
+  window.rbMerge3 = merge3;
+  window.rbWapsiPut = function (writes, tombAddIds, tombDelIds) {
+    tombDel(tombDelIds || []);
+    tombAdd(tombAddIds || []);
+    Object.keys(writes).forEach(function (k) {
+      var prev = localStorage.getItem(k), v = writes[k];
+      if (prev === v) return;
+      delete appSeen[k];
+      logGone(k, prev, v, "delete");
+      rawSet(k, v);
+      watchWrite(k, v, prev, false);
+      markPending(k, prev);
+      if (pushFn) pushFn(k); else pendingBadge();
+    });
+  };
   window.rbGone = {
     list: function () { return goneRead(); },
     present: function (k, id) { return !!idMap(localStorage.getItem(k))[String(id)]; },
@@ -567,6 +583,27 @@
   /* ---------- data sync ---------- */
   function begin(db, auth) {
     var col = db.collection("rb");
+    /* DATA WAPSI (Version 274): cloud ki rozana copy (~bk__0/1/2) parho - Super Admin ka "Data wapsi" */
+    window.rbCloudCopies = function () {
+      var jobs = [];
+      [0, 1, 2].forEach(function (s) {
+        ["a", "b"].forEach(function (p) {
+          jobs.push(col.doc("~bk__" + s + "__" + p).get().then(function (d) { return { s: s, d: d.exists ? (d.data() || {}) : null }; }).catch(function () { return { s: s, d: null }; }));
+        });
+      });
+      return Promise.all(jobs).then(function (rs) {
+        var by = {};
+        rs.forEach(function (r) {
+          if (!r.d || typeof r.d.v !== "string") return;
+          var o = jp(r.d.v); if (!o || typeof o !== "object") return;
+          var c = by[r.s] = by[r.s] || { slot: r.s, day: r.d.day, at: 0, data: {} };
+          if ((r.d.at || 0) > c.at) c.at = r.d.at || 0;
+          if (r.d.day && (!c.day || r.d.day > c.day)) c.day = r.d.day;
+          Object.keys(o).forEach(function (k) { c.data[k] = o[k]; });
+        });
+        return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      });
+    };
     var timers = {};
     var first = true;
     /* Guards against a real data-loss bug: the app can render (and write its
