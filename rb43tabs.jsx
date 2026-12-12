@@ -6225,9 +6225,12 @@ function RbStockLedger(p) {
   var a = React.useState({ preset: "month" }), range = a[0], setRange = a[1];
   /* Hafta: 7 din ka hisab (khulte hi yehi), ‹ › se pichla / agla hafta */
   var wm = React.useState("week"), mode = wm[0], setMode = wm[1];
-  var we = React.useState(rbToday()), weekEnd = we[0], setWeekEnd = we[1];
   function dShift(d, n) { var x = new Date(d + "T00:00:00"); x.setDate(x.getDate() + n); return isoOf(x); }
-  var r = mode === "week" ? { from: dShift(weekEnd, -6), to: weekEnd } : resolveRange(range);
+  /* hafta = Hafta (Saturday) se Juma (Friday) */
+  function satOf(d) { var x = new Date(d + "T00:00:00"); return dShift(d, -((x.getDay() + 1) % 7)); }
+  var we = React.useState(function () { return satOf(rbToday()); }), weekStart = we[0], setWeekStart = we[1];
+  var weekEnd = dShift(weekStart, 6);
+  var r = mode === "week" ? { from: weekStart, to: weekEnd } : resolveRange(range);
   var all = p.rowsFor(p.cat, null) || [];
   var opening = 0, ins = [], outs = [], befores = [];
   all.forEach(function (x) {
@@ -6241,7 +6244,7 @@ function RbStockLedger(p) {
   var outRun = 0, outLines = outs.map(function (x) { outRun += Number(x.b) || 0; return { r: x, run: outRun }; });
   var closing = opening + inRun - outRun;
   var catName = p.catName || t(p.cat), unit = p.unit || "nagg", noSize = !!p.noSize, noBill = !!p.noBill;
-  var dated = !r.from && !r.to ? "Shuru se ab tak" : (r.from ? rbDate(r.from) : "Shuru") + " - " + rbDate(r.to && r.to < rbToday() ? r.to : rbToday());
+  var dated = mode === "week" ? rbDate(r.from) + " - " + rbDate(r.to) : !r.from && !r.to ? "Shuru se ab tak" : (r.from ? rbDate(r.from) : "Shuru") + " - " + rbDate(r.to && r.to < rbToday() ? r.to : rbToday());
   function printIt() {
     var el = document.getElementById(idRef.current); if (!el) return;
     var w = window.open("", "_blank"); if (!w) { window.print(); return; }
@@ -6260,7 +6263,7 @@ function RbStockLedger(p) {
   function szOf(x) { var z = String(x.sz || ""); return z.toLowerCase().indexOf(String(catName).toLowerCase() + " ") === 0 ? z.slice(String(catName).length + 1) : z; }
   /* din ki list: hafta / 31 din tak har din ka khana; is se lamba waqt ho to sirf woh din jin mein kuch hua */
   var dayCols = (function () {
-    var last = r.to && r.to < rbToday() ? r.to : rbToday();
+    var last = mode === "week" ? r.to : (r.to && r.to < rbToday() ? r.to : rbToday());
     if (r.from && last >= r.from) {
       var n = Math.round((new Date(last + "T00:00:00") - new Date(r.from + "T00:00:00")) / 86400000) + 1;
       if (n <= 31) { var out = []; for (var i = 0; i < n; i++) out.push(dShift(r.from, i)); return out; }
@@ -6396,13 +6399,13 @@ function RbStockLedger(p) {
           <span style={{ display: "flex", gap: 6, alignItems: "flex-start" }}><RbShotBtn targetId={idRef.current} name={"stock-" + p.cat} /><button onClick={printIt} style={{ padding: "8px 14px", borderRadius: 7, border: "none", background: TC.amber, color: TC.ink, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Print / PDF</button></span>
         </div>
         {(function () {
-          var on = mode === "week", canNext = weekEnd < rbToday();
+          var on = mode === "week", canNext = dShift(weekStart, 7) <= rbToday();
           var nb = { width: 38, padding: "7px 0", borderRadius: 8, border: "1.5px solid " + (on ? TC.amber : "#3A362C"), background: "transparent", color: on ? TC.amber : "#A39C8A", fontSize: 16, fontWeight: 800, cursor: "pointer" };
           return (
             <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 8 }}>
-              <button onClick={function () { setMode("week"); setWeekEnd(dShift(on ? weekEnd : rbToday(), on ? -7 : 0)); }} style={nb}>&#8249;</button>
-              <button onClick={function () { setMode("week"); }} style={{ flex: 1, padding: "8px 6px", borderRadius: 8, border: "1.5px solid " + (on ? TC.amber : "#3A362C"), background: on ? TC.amber : "transparent", color: on ? TC.ink : "#A39C8A", fontSize: 12.5, fontWeight: 800, cursor: "pointer" }}>Hafta: {rbDate(dShift(weekEnd, -6))} - {rbDate(weekEnd)}</button>
-              <button disabled={on && !canNext} onClick={function () { setMode("week"); if (on && canNext) { var n = dShift(weekEnd, 7); setWeekEnd(n > rbToday() ? rbToday() : n); } }} style={Object.assign({}, nb, { opacity: on && !canNext ? 0.35 : 1, cursor: on && !canNext ? "default" : "pointer" })}>&#8250;</button>
+              <button onClick={function () { setMode("week"); setWeekStart(on ? dShift(weekStart, -7) : satOf(rbToday())); }} style={nb}>&#8249;</button>
+              <button onClick={function () { setMode("week"); }} style={{ flex: 1, padding: "8px 6px", borderRadius: 8, border: "1.5px solid " + (on ? TC.amber : "#3A362C"), background: on ? TC.amber : "transparent", color: on ? TC.ink : "#A39C8A", fontSize: 12.5, fontWeight: 800, cursor: "pointer" }}>Hafta: {rbDate(weekStart)} ({rbDinUr(weekStart)}) - {rbDate(weekEnd)} ({rbDinUr(weekEnd)})</button>
+              <button disabled={on && !canNext} onClick={function () { setMode("week"); if (on && canNext) setWeekStart(dShift(weekStart, 7)); }} style={Object.assign({}, nb, { opacity: on && !canNext ? 0.35 : 1, cursor: on && !canNext ? "default" : "pointer" })}>&#8250;</button>
             </div>
           );
         })()}
