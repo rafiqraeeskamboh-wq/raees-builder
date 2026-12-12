@@ -6561,6 +6561,7 @@ function RbBillWhoLedger(p) {
 /* Bill wasooli ledger: Tareekh, Bill No, Naam, Total Bill, har bande (Admin Rafiq, User Sajid...) ki wasooli, Baqi */
 function RbBillWasooliLedger(p) {
   var bq = !!p.baqayaOnly; /* Baqaya page: sirf baqi wale bill (purana baqaya bhi), shuru se */
+  var BQ_FROM = "2026-12-12"; /* Baqaya page par sirf is date se aage ki wasooli ke khane - pehle ka sirf Baqi */
   var a = React.useState(bq ? "all" : "month"), rng = a[0], setRng = a[1];
   var b = React.useState(rbToday().slice(0, 8) + "01"), from = b[0], setFrom = b[1];
   var c = React.useState(rbToday()), to = c[0], setTo = c[1];
@@ -6592,6 +6593,7 @@ function RbBillWasooliLedger(p) {
     var got = {};
     (s.payments || []).forEach(function (py) {
       var amt = Number(py.amount) || 0; if (!amt) return;
+      if (bq && String(py.date || s.date || "") < BQ_FROM) return;
       var k = whoKey(py);
       var tk2 = rbAdvTaker(py), rl = tk2 ? tk2.by : py.by;
       if (!people[k]) people[k] = { k: k, ord: k === "Advance" ? 3 : (rl === "admin" ? 1 : 2) };
@@ -6648,18 +6650,18 @@ function RbBillWasooliLedger(p) {
             <th style={head}>Date</th>
             <th style={head}>Bill No</th>
             <th style={head}>Naam</th>
-            <th style={head}>Total</th>
+            {bq ? null : <th style={head}>Total</th>}
             {cols.map(function (k) { return <th key={k} style={Object.assign({}, head, { color: "#1E7A3C" })}>{k}</th>; })}
             <th style={Object.assign({}, head, { color: "#B0262B" })}>Baqi</th>
           </tr></thead>
           <tbody>
-            {rows.length === 0 ? <tr><td colSpan={5 + cols.length} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Is waqt mein koi bill nahi</td></tr> : rows.map(function (r) {
+            {rows.length === 0 ? <tr><td colSpan={(bq ? 4 : 5) + cols.length} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Is waqt mein koi bill nahi</td></tr> : rows.map(function (r) {
               return (
                 <tr key={r.s.id}>
                   <td style={cell}>{rbDate(r.s.date)}</td>
                   <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{r.s.isOpening ? "-" : r.s.serial}</td>
                   <td style={Object.assign({}, cell, { maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis" })}>{r.s.customerName || "-"}{r.s.isOpening ? " (purana baqi)" : ""}</td>
-                  <td style={Object.assign({}, num, { fontWeight: 700 })}>{rbMoney(r.s.totalBill)}</td>
+                  {bq ? null : <td style={Object.assign({}, num, { fontWeight: 700 })}>{rbMoney(r.s.totalBill)}</td>}
                   {cols.map(function (k) { return <td key={k} style={Object.assign({}, num, { color: "#1E7A3C" })}>{r.got[k] ? rbMoney(r.got[k]) : ""}</td>; })}
                   <td onClick={p.onBaqi && r.baqi > 0 ? function () { p.onBaqi(r.s); } : undefined} title={p.onBaqi && r.baqi > 0 ? "Wasooli payment" : undefined} style={Object.assign({}, num, { fontWeight: 700, color: r.baqi > 0 ? "#C0262D" : "#1E7A3C", cursor: p.onBaqi && r.baqi > 0 ? "pointer" : "default", background: p.onBaqi && r.baqi > 0 ? "#FDECEA" : undefined })}>{rbMoney(r.baqi)}</td>
                 </tr>
@@ -6667,7 +6669,7 @@ function RbBillWasooliLedger(p) {
             })}
             <tr>
               <td colSpan={3} style={Object.assign({}, totC, { textAlign: "right" })}>Kul ({rows.length} bill)</td>
-              <td style={totC}>{rbMoney(tot.bill)}</td>
+              {bq ? null : <td style={totC}>{rbMoney(tot.bill)}</td>}
               {cols.map(function (k) { return <td key={k} style={Object.assign({}, totC, { color: "#1E7A3C" })}>{rbMoney(tot.by[k] || 0)}</td>; })}
               <td style={Object.assign({}, totC, { color: tot.baqi > 0 ? "#C0262D" : "#1E7A3C" })}>{rbMoney(tot.baqi)}</td>
             </tr>
