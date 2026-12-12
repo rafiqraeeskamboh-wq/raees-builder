@@ -4365,7 +4365,7 @@ function ReportsTab(p) {
     <div style={{ padding: "14px 14px 4px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 12 }}>
         <div className="rb-display" style={{ fontSize: 22, fontWeight: 700, color: TC.amber }}>Day Book</div>
-        {personLedger ? <RbPersonLedgerModal t={t} all={p.role === "accountant" ? Object.assign({}, p, { onlyMe: true }) : p} onClose={function () { setPersonLedger(false); }} /> : null}
+        {personLedger ? <RbPersonLedgerModal t={t} onCashAdjust={p.onCashAdjust} all={p.role === "accountant" ? Object.assign({}, p, { onlyMe: true }) : p} onClose={function () { setPersonLedger(false); }} /> : null}
         <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: TC.cream, fontWeight: 700 }}>Date
           <input type="date" value={range.preset === "custom" && range.from && range.from === range.to ? range.from : (range.preset === "today" ? rbToday() : "")} onChange={function (ev) { var d = ev.target.value; if (d) setRange({ preset: "custom", from: d, to: d }); }} style={{ padding: "7px 8px", borderRadius: 7, border: "2px solid " + TC.amber, background: "transparent", color: TC.cream, fontSize: 13.5, colorScheme: "dark" }} />
         </label>
@@ -5693,6 +5693,7 @@ function RbLedgerModal(p) {
             </tbody>
           </table>
           {p.note ? <div style={{ fontSize: 10.5, color: "#555", marginTop: 6 }}>{p.note}</div> : null}
+          {p.footer ? <div data-supfix="1" style={{ marginTop: 10 }}>{p.footer}</div> : null}
         </div>
       </div>
     </div>
@@ -5720,7 +5721,10 @@ function RbPersonLedgerModal(p) {
     list.forEach(function (x) { x.rows.forEach(function (r) { allRows.push(Object.assign({}, r, { detail: (x.name ? x.name + ": " : "") + r.detail })); }); });
     cur = { key: "__all", name: "Sab ikatha", role: "", rows: rbLedgerSort(allRows) };
   }
-  if (cur) return <RbLedgerModal t={p.t} title={cur.name} subtitle={(cur.key === "__all" ? "Admin + User ikatha" : (cur.role === "admin" ? "Admin" : "User")) + " - " + rbStoreName() + " store"} rows={cur.rows} colA="Aaya" colB="Gaya" balLabel="Paas mein" signColors={true} onClose={function () { setSel(""); }}
+  /* Super Admin: is bande ka closing balance 0 / edit (Day Book balance theek ki entry, aaj ki date) */
+  var curBal = cur ? cur.rows.reduce(function (n, r) { return n + (Number(r.a) || 0) - (Number(r.b) || 0); }, 0) : 0;
+  var balFix = (cur && cur.key !== "__all" && String(cur.key).charAt(0) !== "~" && p.onCashAdjust) ? <RbBalFix label={"Closing Balance (" + cur.name + ")"} value={curBal} onSave={function (v, del) { p.onCashAdjust({ name: cur.name, role: cur.role || "admin" }, rbToday(), v - curBal, del ? "Super Admin ne closing balance delete kiya: Rs " + rbMoney(curBal) + " (0 kar diya)" : "Super Admin ne closing balance edit kiya: Rs " + rbMoney(curBal) + " se Rs " + rbMoney(v)); }} /> : null;
+  if (cur) return <RbLedgerModal footer={balFix} t={p.t} title={cur.name} subtitle={(cur.key === "__all" ? "Admin + User ikatha" : (cur.role === "admin" ? "Admin" : "User")) + " - " + rbStoreName() + " store"} rows={cur.rows} colA="Aaya" colB="Gaya" balLabel="Paas mein" signColors={true} onClose={function () { setSel(""); }}
     note="Aaya = is bande ne paise liye (wasooli, advance, cash mila). Gaya = is ne paise diye (kharcha, payment, wapsi, cash diya)." />;
   return (
     <ModalShell onClose={p.onClose} title="Har bande ka ledger">
