@@ -2187,6 +2187,18 @@ function RaeesBuilderApp() {
     logActivity("labour_work", t(labourKind(entry.kind).labelKey) + " — Rs " + rbMoney(amt));
   }
 
+  /* Super Admin: labour ka baqi edit / 0 - khate mein entry (noCash: kisi ke cash / Day Book mein nahi) */
+  function superLabourBalFix(labourerId, delta, note) {
+    if (role !== "admin" || !rbIsSuper() || !labourerId) return;
+    var amt = Math.round((Number(delta) || 0) * 100) / 100;
+    if (!amt) return;
+    var entry = { id: rbUid(), labourerId: labourerId, amount: amt, type: "wage", noCash: true, superFix: true, note: String(note || "").trim(),
+      date: rbToday(), by: "admin", byName: RB_SUPER_NAME, createdAt: new Date().toISOString() };
+    setLabourPayments(function (a) { return [entry].concat(a); });
+    showToast("Labour ka baqi theek ho gaya");
+    logActivity("super_edit", "Labour baqi Rs " + rbMoney(amt));
+  }
+
   function addLabourPayment(labourerId, amount, date, note, type) {
     if (rbSuperNoTx()) return;
     var amt = Number(amount) || 0;
@@ -3205,7 +3217,7 @@ function editStockEntry(id, qty, date) {
       onAddPurchase={addPurchase} onPaySupplier={addSupplierPayment} onRenameSupplier={renameSupplier} onSetSupplierOpening={setSupplierOpening} />
       : <EmptyState icon={<Ico name="usercog" size={30} color={TC.concrete} />} text={t("accountantNoStock")} />;
   } else if (tab === "labour") {
-    body = can("labour") ? <LabourTab showToast={showToast} t={t} labourers={labourers} labourTotals={labourTotals} isAdmin={role === "admin"}
+    body = can("labour") ? <LabourTab onBalFix={rbIsSuper() ? superLabourBalFix : null} showToast={showToast} t={t} labourers={labourers} labourTotals={labourTotals} isAdmin={role === "admin"}
       onAddLabourer={addLabourer} onRenameLabourer={renameLabourer} onSetOpening={setLabourerOpening} onSetBaqi={setLabourBaqi} onSetAdvBal={setLabourAdvBal} onAddWork={addLabourWork}
       onAddPayment={addLabourPayment} onEditPayment={editLabourPayment} onDeleteEntry={deleteLabourEntry} onDeleteGroup={deleteLabourGroup} onMergeGroup={mergeLabourGroup}
       labourConfig={labourConfig} onSaveConfig={saveLabourConfig} onSetKinds={setLabourerKinds}
