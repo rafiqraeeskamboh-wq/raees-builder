@@ -2953,6 +2953,18 @@ function StockTab(p) {
         })}
       </div>
 
+      <button onClick={function () { setPartyOpen(true); }} style={{ width: "100%", marginBottom: 14, padding: "13px 14px", borderRadius: 14, border: "none", background: "linear-gradient(135deg, #D49A35 0%, #A9701A 100%)", color: TC.ink, fontSize: 14, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", gap: 10, boxShadow: "0 5px 14px rgba(0,0,0,0.25)", textAlign: "start" }}>
+        <span style={{ width: 34, height: 34, borderRadius: 10, background: "rgba(255,255,255,0.28)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Ico name="swap" size={18} /></span>
+        <span style={{ flex: 1 }}>Dusri factory - slab / garder len-den<div style={{ fontSize: 10.5, fontWeight: 600, opacity: 0.8 }}>Dusri factory ko diya / un se liya maal</div></span>
+        <Ico name="chev" size={16} />
+      </button>
+      {partyOpen ? <RbPartyModal t={t} parties={p.parties || []} partyLog={p.partyLog || []} variantsFor={variantsFor} remainingFor={remainingFor} onAddParty={p.onAddParty} onAddEntry={p.onAddPartyEntry} onClose={function () { setPartyOpen(false); }} /> : null}
+      {canAdd ? (
+        <button onClick={function () { setBulkOpen(true); }} style={{
+          width: "100%", marginBottom: 10, padding: "14px", borderRadius: 14, border: "none", background: "linear-gradient(135deg, #6E9150 0%, " + TC.gardenDark + " 100%)",
+          color: TC.cream, fontSize: 14, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: "0 5px 14px rgba(0,0,0,0.28)", letterSpacing: 0.2
+        }}><span style={{ width: 26, height: 26, borderRadius: 8, background: "rgba(255,255,255,0.2)", display: "flex", alignItems: "center", justifyContent: "center" }}><Ico name="plus" size={16} /></span> List se stock add karein (sab size ek saath)</button>
+      ) : null}
       {/* sirf list - seedhi khuli (Aaya, Gaya, Maujood); har size ke saath History */}
       {cat === "cement" ? (
         p.cementLedgerRows ? <RbStockLedger key="cement" inline={true} t={t} cat="cement" catName="Cement" unit="bori" sizeHead="" subA="Aaya" subB="Laagat" oneRowMaujood={true} noGayaDetail={true} labelA="Aaya" labelB="Laagat" headA="Aaya (supplier se kharid, purana stock)" headB="Laagat (har din slab par kitni, garder par kitni cement lagi)" rowsFor={function () { return p.cementLedgerRows(); }} /> : null
