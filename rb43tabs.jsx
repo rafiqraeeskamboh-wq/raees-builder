@@ -6388,7 +6388,12 @@ function RbStockLedger(p) {
         <thead>
           <tr>
             <th rowSpan={2} style={sizeHead}>{noSize ? "" : (p.sizeHead !== undefined ? p.sizeHead : "Size")}</th>
-            {dayCols.map(function (d) { return <th key={d} style={head}>{d.slice(8, 10) + "/" + d.slice(5, 7)}</th>; })}
+            {dayCols.map(function (d) { return (
+              <th key={d} style={Object.assign({}, head, { padding: "2px 4px" })}>
+                <div style={{ fontSize: 10.5, fontWeight: 800, whiteSpace: "nowrap" }}>{d.slice(8, 10) + "." + d.slice(5, 7) + "." + d.slice(2, 4)}</div>
+                <div style={{ fontFamily: "'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', Arial, sans-serif", fontSize: 11, fontWeight: 700, color: "#1F3F8A", lineHeight: 1.9, direction: "rtl", whiteSpace: "nowrap" }}>{rbDinUr(d)}</div>
+              </th>
+            ); })}
             <th rowSpan={2} style={Object.assign({}, head, { color: color })}>Kul</th>
           </tr>
           <tr>{dayCols.map(function (d) { return <th key={d} style={Object.assign({}, head, { fontWeight: 600, color: color })}>{sub}</th>; })}</tr>
