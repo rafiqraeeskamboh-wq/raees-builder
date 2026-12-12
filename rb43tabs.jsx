@@ -3599,53 +3599,9 @@ function DuesTab(p) {
           fontSize: 12.5, fontWeight: 600, cursor: "pointer"
         }}>+ {t("openingAdd")}</button>
       ) : null}
-      <div style={{ position: "relative", marginBottom: 10 }}>
-        <span style={{ position: "absolute", left: 12, top: 11, color: TC.concrete }}><Ico name="search" size={15} /></span>
-        <input value={query} onChange={function (e) { setQuery(e.target.value); }} placeholder={t("searchCustomer")}
-          style={Object.assign({}, rbInput(), { background: TC.appBg2, color: TC.cream, border: "1.5px solid #3A362C", paddingInlineStart: 34 })} />
-      </div>
-      <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-        {[["dues", t("duesOnly")], ["all", t("allSales")]].map(function (o) {
-          var id = o[0], label = o[1], on = filter === id;
-          return (
-            <button key={id} onClick={function () { setFilter(id); }} style={{
-              padding: "6px 14px", borderRadius: 20, border: "1.5px solid " + (on ? TC.amber : "#3A362C"),
-              background: on ? TC.amber : "transparent", color: on ? TC.ink : "#A39C8A",
-              fontSize: 12, fontWeight: 600, cursor: "pointer"
-            }}>{label}</button>
-          );
-        })}
-      </div>
-      {filtered.length === 0 ? (
-        <EmptyState icon={<Ico name="wallet" size={28} color={TC.concrete} />} text={sales.length === 0 ? t("noDues") : t("searchNoResults")} />
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {filtered.map(function (s) {
-            return (
-              <div key={s.id} style={{ background: TC.paper, borderRadius: 8, padding: "12px 14px" }}>
-                <div onClick={function () { if (!s.isOpening) onOpen(s); }} style={{ display: "flex", justifyContent: "space-between", cursor: s.isOpening ? "default" : "pointer" }}>
-                  <div>
-                    <div style={{ fontSize: 13.5, fontWeight: 700, color: TC.ink }}>{s.customerName}</div>
-                    <div style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}>
-                      {s.isOpening ? (t("openingTag") + " · " + rbDate(s.date)) : ("#" + s.serial + " · " + rbDate(s.date) + " · " + (s.type === "cash" ? t("cashSale") : t("customizedSale")))}
-                    </div>
-                  </div>
-                  <div style={{ textAlign: "end" }}>
-                    <div className="rb-mono" style={{ fontSize: 13, fontWeight: 700, color: (s.dues || 0) > 0 ? TC.stamp : TC.success }}>Rs {rbMoney(s.dues || 0)}</div>
-                    <div style={{ fontSize: 10, color: TC.concrete, marginTop: 2 }}>{(s.dues || 0) > 0 ? t("due") : t("paid")}</div>
-                  </div>
-                </div>
-                {(s.dues || 0) > 0 ? (
-                  <button onClick={function () { setCollectingFor(s); }} style={{
-                    marginTop: 9, width: "100%", padding: "8px", borderRadius: 6, border: "1.5px solid " + TC.success,
-                    background: "transparent", color: TC.success, fontSize: 11.5, fontWeight: 700, cursor: "pointer"
-                  }}>{t("collectPayment")}</button>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {/* Bill Ledger jaisi list - Baqi wale khane par dabane se Wasooli payment */}
+      <div style={{ fontSize: 11, color: "#A39C8A", marginBottom: 6 }}>Baqi (laal khane) par dabayein - wasooli payment khul jaye gi</div>
+      <RbBillWasooliLedger t={t} sales={sales} all={p.personAll} baqayaOnly={true} onBaqi={function (s) { setCollectingFor(s); }} />
       </React.Fragment>)}
       {collectingFor ? (
         <CollectPaymentModal t={t} sale={collectingFor} onClose={function () { setCollectingFor(null); }} onCollect={handleCollect} />
@@ -6604,7 +6560,8 @@ function RbBillWhoLedger(p) {
 }
 /* Bill wasooli ledger: Tareekh, Bill No, Naam, Total Bill, har bande (Admin Rafiq, User Sajid...) ki wasooli, Baqi */
 function RbBillWasooliLedger(p) {
-  var a = React.useState("month"), rng = a[0], setRng = a[1];
+  var bq = !!p.baqayaOnly; /* Baqaya page: sirf baqi wale bill (purana baqaya bhi), shuru se */
+  var a = React.useState(bq ? "all" : "month"), rng = a[0], setRng = a[1];
   var b = React.useState(rbToday().slice(0, 8) + "01"), from = b[0], setFrom = b[1];
   var c = React.useState(rbToday()), to = c[0], setTo = c[1];
   var d = React.useState(""), q = d[0], setQ = d[1];
@@ -6614,12 +6571,13 @@ function RbBillWasooliLedger(p) {
   var tt = rng === "custom" ? to : "";
   var qk = q.trim().toLowerCase();
   var bills = (p.sales || []).filter(function (s) {
-    if (!s || s.isOpening) return false;
+    if (!s || (s.isOpening && !bq)) return false;
+    if (bq && !((Number(s.dues) || 0) > 0)) return false;
     var dt = String(s.date || "");
     if (f && dt < f) return false; if (tt && dt > tt) return false;
     if (qk && String(s.serial).indexOf(qk) !== 0 && String(s.customerName || "").toLowerCase().indexOf(qk) < 0) return false;
     return true;
-  }).sort(function (m, n) { return (Number(m.serial) || 0) - (Number(n.serial) || 0); });
+  }).sort(function (m, n) { return ((m.isOpening ? 1 : 0) - (n.isOpening ? 1 : 0)) || ((Number(m.serial) || 0) - (Number(n.serial) || 0)); });
   /* har bill mein kis ne kitni wasooli ki */
   var people = {}, rows = [], tot = { bill: 0, baqi: 0, by: {} }, det = {};
   var wo = React.useState(null), openWho = wo[0], setOpenWho = wo[1];
@@ -6683,7 +6641,7 @@ function RbBillWasooliLedger(p) {
       <div id={idRef.current} data-shot="1" style={{ background: "#fff", borderRadius: 6, padding: "10px 4px", overflowX: "auto", fontFamily: "Arial, Helvetica, sans-serif" }}>
         <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, color: "#B0262B" }}>{p.t ? p.t("appName") : "Raees Builders"} - {rbStoreName()}</div>
         <RbTagline color="#9A6A12" size={12} />
-        <div style={{ textAlign: "center", fontSize: 15, fontWeight: 700, color: "#1F3F8A", margin: "4px 0" }}>Bill Ledger - Wasooli</div>
+        <div style={{ textAlign: "center", fontSize: 15, fontWeight: 700, color: "#1F3F8A", margin: "4px 0" }}>{bq ? "Baqaya - Wasooli" : "Bill Ledger - Wasooli"}</div>
         <div style={{ textAlign: "center", fontSize: 11.5, color: "#333", marginBottom: 8 }}>{dated}</div>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr>
@@ -6699,11 +6657,11 @@ function RbBillWasooliLedger(p) {
               return (
                 <tr key={r.s.id}>
                   <td style={cell}>{rbDate(r.s.date)}</td>
-                  <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{r.s.serial}</td>
-                  <td style={Object.assign({}, cell, { maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis" })}>{r.s.customerName || "-"}</td>
+                  <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{r.s.isOpening ? "-" : r.s.serial}</td>
+                  <td style={Object.assign({}, cell, { maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis" })}>{r.s.customerName || "-"}{r.s.isOpening ? " (purana baqi)" : ""}</td>
                   <td style={Object.assign({}, num, { fontWeight: 700 })}>{rbMoney(r.s.totalBill)}</td>
                   {cols.map(function (k) { return <td key={k} style={Object.assign({}, num, { color: "#1E7A3C" })}>{r.got[k] ? rbMoney(r.got[k]) : ""}</td>; })}
-                  <td style={Object.assign({}, num, { fontWeight: 700, color: r.baqi > 0 ? "#C0262D" : "#1E7A3C" })}>{rbMoney(r.baqi)}</td>
+                  <td onClick={p.onBaqi && r.baqi > 0 ? function () { p.onBaqi(r.s); } : undefined} title={p.onBaqi && r.baqi > 0 ? "Wasooli payment" : undefined} style={Object.assign({}, num, { fontWeight: 700, color: r.baqi > 0 ? "#C0262D" : "#1E7A3C", cursor: p.onBaqi && r.baqi > 0 ? "pointer" : "default", background: p.onBaqi && r.baqi > 0 ? "#FDECEA" : undefined })}>{rbMoney(r.baqi)}</td>
                 </tr>
               );
             })}

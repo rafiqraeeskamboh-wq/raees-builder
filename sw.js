@@ -1,5 +1,5 @@
 /* Raees Builder - service worker */
-const CACHE = 'raees-builder-v290';
+const CACHE = 'raees-builder-v291';
 
 const CORE_ASSETS = [
   './',
