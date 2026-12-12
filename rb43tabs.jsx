@@ -6275,6 +6275,7 @@ function RbStockLedger(p) {
   var sumR = Object.assign({}, num, { fontSize: 12, fontWeight: 700, padding: "4px 6px", width: "40%" });
   var wrap = Object.assign({}, cell, { whiteSpace: "normal", wordBreak: "break-word" });
   function txtOf(x) { return x.txt || x.detail || ""; }
+  function szOf(x) { var z = String(x.sz || ""); return z.toLowerCase().indexOf(String(catName).toLowerCase() + " ") === 0 ? z.slice(String(catName).length + 1) : z; }
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)", zIndex: 9500, overflowY: "auto" }}>
       <div style={{ maxWidth: 560, margin: "0 auto", minHeight: "100vh", padding: "12px 6px", background: TC.appBg }}>
@@ -6303,7 +6304,7 @@ function RbStockLedger(p) {
                 return (
                   <tr key={i}>
                     <td style={cell}>{rbDate(l.r.date)}</td>
-                    <td style={Object.assign({}, cell, { fontWeight: 700 })}>{l.r.sz || ""}</td>
+                    <td style={Object.assign({}, cell, { fontWeight: 700 })}>{szOf(l.r)}</td>
                     <td style={wrap}>{txtOf(l.r)}</td>
                     <td style={Object.assign({}, num, { color: "#1E7A3C", fontWeight: 700 })}>{l.r.a}</td>
                     <td style={num}>{l.run}</td>
@@ -6335,7 +6336,7 @@ function RbStockLedger(p) {
                   <tr key={i}>
                     <td style={cell}>{rbDate(l.r.date)}</td>
                     <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{hasBill ? l.r.serial : "-"}</td>
-                    <td style={Object.assign({}, cell, { fontWeight: 700 })}>{l.r.sz || ""}</td>
+                    <td style={Object.assign({}, cell, { fontWeight: 700 })}>{szOf(l.r)}</td>
                     <td style={wrap}>{hasBill ? (l.r.cust || "-") : txtOf(l.r)}</td>
                     <td style={Object.assign({}, num, { color: "#B0262B", fontWeight: 700 })}>{l.r.b}</td>
                     <td style={num}>{l.run}</td>
