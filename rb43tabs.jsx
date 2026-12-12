@@ -1308,7 +1308,7 @@ function StockHistoryModal(p) {
                       <div className="rb-mono" style={{ fontSize: 14, fontWeight: 700, color: TC.ink }}>{entry.qty}{(Number(entry.cementBags) || 0) > 0 ? <span style={{ fontSize: 10, fontWeight: 600, color: TC.inkSoft }}>  ·  {t("cement")} {entry.cementBags}</span> : null}</div>
                       <div className="rb-mono" style={{ fontSize: 10.5, color: TC.inkSoft, marginTop: 2 }}>{rbDate(entry.date)}</div>
                     </div>
-                    {(canEdit && !entry.verified && p.onVerifyStock) ? (
+                    {((p.canVerify !== undefined ? p.canVerify : canEdit) && !entry.verified && p.onVerifyStock) ? (
                       <button onClick={function () { p.onVerifyStock(entry.id); }} style={{ padding: "5px 10px", borderRadius: 6, border: "none", background: TC.success, color: TC.cream, fontSize: 10.5, fontWeight: 700, cursor: "pointer" }}>{t("verifyGp")}</button>
                     ) : null}
                     {entry.verified ? (
@@ -2970,7 +2970,7 @@ function StockTab(p) {
           onSave={function (qty, date, purchase) { onAddStock(cat, addingFor, qty, date, purchase); setAddingFor(null); }} />
       ) : null}
       {historyFor !== null ? (
-        <StockHistoryModal t={t} canEdit={canEdit} category={cat} variant={historyFor}
+        <StockHistoryModal t={t} canEdit={canEdit && rbIsSuper()} canVerify={canEdit && !rbIsSuper()} category={cat} variant={historyFor}
           entries={stockLog.filter(function (e) { return e.category === cat && e.variant === historyFor; }).sort(function (x, y) { return (y.date || "").localeCompare(x.date || ""); })}
           onClose={function () { setHistoryFor(null); }}
           onVerifyStock={p.onVerifyStock}
