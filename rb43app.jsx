@@ -2661,7 +2661,7 @@ function RaeesBuilderApp() {
     var cbGiven = !pur && cementBags != null && cementBags !== "";
     var entry = { id: stId, category: category, variant: variant, qty: q, date: date || rbToday(), cementBags: cbGiven ? Math.max(0, Number(cementBags) || 0) : 0, cementPending: !pur && !cbGiven,
       supplierId: pur ? pur.supplierId : null, purchaseId: purId, labourMissing: lres.missing,
-      by: role, verified: role === "admin", verifiedBy: role === "admin" ? role : null };
+      by: role, byName: rbSessionName(), createdAt: new Date().toISOString(), verified: role === "admin", verifiedBy: role === "admin" ? role : null };
     if (pur && pur.store && pur.store !== RB_STORE) {
       var oKey = rbKeyFor(pur.store, "stock-log"), oList = [];
       try { oList = JSON.parse(localStorage.getItem(oKey) || "[]") || []; } catch (e) { oList = []; }
