@@ -6280,6 +6280,16 @@ function RbStockLedger(p) {
     return list.concat(sortKeys(dataKeys.filter(function (k) { return !seen[k]; })));
   }
   var varOf = {}; (Array.isArray(p.variants) ? p.variants : []).forEach(function (v) { varOf[labOf(v)] = v; });
+  /* Super Admin: har entry par Edit / Delete (baqi logon ko nazar nahi aata) */
+  var sup = !!window.rbSuperApi;
+  function fixFor(x) {
+    if (!sup || !x || !x.src || !x.coll) return null;
+    if (x.coll === "stockLog") {
+      var e = x.src;
+      return <RbSupFix item={{ id: e.id, date: e.date, qty: e.qty }} noAdvanced={true} label={"Stock - " + (x.sz || "") + " +" + e.qty + " (" + rbDate(e.date) + ")"} onSave={function (n) { window.rbSuperApi.editStock(e.id, n.qty, n.date || e.date); }} onDel={function () { window.rbSuperApi.delStock(e.id); }} />;
+    }
+    return <RbSupFix coll={x.coll} item={x.src} label={(x.sz ? x.sz + " - " : "") + txtOf(x) + " (" + rbDate(x.date) + ")"} />;
+  }
   var RED0 = <span style={{ color: "#C0262D", fontWeight: 700 }}>0</span>;
   function z(v) { return v ? v : RED0; }
   /* aakhir mein Maujood: har size ka Pichla + Aaya - Gaya = Maujood */
@@ -6400,6 +6410,39 @@ function RbStockLedger(p) {
 
           <div style={{ fontSize: 14, fontWeight: 700, color: "#1E7A3C", margin: "6px 0 4px" }}>{p.headA || "Aaya (bana, purana stock, wapas aaya)"}</div>
           <div style={{ overflowX: "auto" }}>{pivot(ins, "a", "#1E7A3C", p.subA || (noSize ? "Aaya" : "Bana"))}</div>
+          {(function () {
+            var run = 0;
+            return (
+              <React.Fragment>
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: "#1E7A3C", margin: "10px 0 4px" }}>{p.labelA || "Aaya"} ki tafseel</div>
+                <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                  <thead><tr>
+                    <th style={head}>Date</th>
+                    {noSize || p.oneRowMaujood ? null : <th style={head}>Size</th>}
+                    <th style={head}>Tafseel</th>
+                    <th style={Object.assign({}, head, { color: "#1E7A3C" })}>{p.labelA || "Aaya"}</th>
+                    <th style={head}>Kul</th>
+                    {sup ? <th data-supfix="1" style={head}></th> : null}
+                  </tr></thead>
+                  <tbody>
+                    {ins.length === 0 ? <tr><td colSpan={6} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Kuch nahi aaya</td></tr> : ins.map(function (x, i) {
+                      run += Number(x.a) || 0;
+                      return (
+                        <tr key={i}>
+                          <td style={cell}>{rbDate(x.date)}</td>
+                          {noSize || p.oneRowMaujood ? null : <td style={Object.assign({}, cell, { fontWeight: 700 })}>{szOf(x)}</td>}
+                          <td style={wrap}>{txtOf(x)}</td>
+                          <td style={Object.assign({}, num, { color: "#1E7A3C", fontWeight: 700 })}>{x.a}</td>
+                          <td style={num}>{run}</td>
+                          {sup ? <td data-supfix="1" style={Object.assign({}, cell, { textAlign: "center" })}>{fixFor(x)}</td> : null}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </React.Fragment>
+            );
+          })()}
 
           <div style={{ fontSize: 14, fontWeight: 700, color: "#B0262B", margin: "12px 0 4px" }}>{p.headB || "Gaya (gate pass, wastage)"}</div>
           <div style={{ overflowX: "auto" }}>{pivot(outs, "b", "#B0262B", p.subB || "Gaya")}</div>
@@ -6416,6 +6459,7 @@ function RbStockLedger(p) {
                     <th style={head}>Naam / Tafseel</th>
                     <th style={Object.assign({}, head, { color: "#B0262B" })}>Gaya</th>
                     <th style={head}>Kul</th>
+                    {sup ? <th data-supfix="1" style={head}></th> : null}
                   </tr></thead>
                   <tbody>
                     {outs.length === 0 ? <tr><td colSpan={6 - (noBill ? 1 : 0) - (noSize ? 1 : 0)} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Kuch nahi gaya</td></tr> : outs.map(function (x, i) {
@@ -6429,6 +6473,7 @@ function RbStockLedger(p) {
                           <td style={wrap}>{hasBill ? (x.cust || "-") : txtOf(x)}</td>
                           <td style={Object.assign({}, num, { color: "#B0262B", fontWeight: 700 })}>{x.b}</td>
                           <td style={num}>{run}</td>
+                          {sup ? <td data-supfix="1" style={Object.assign({}, cell, { textAlign: "center" })}>{fixFor(x)}</td> : null}
                         </tr>
                       );
                     })}

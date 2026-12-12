@@ -1802,16 +1802,16 @@ function RaeesBuilderApp() {
     /* har line ke sath alag size (sz), tafseel (txt), bill number (serial) aur naam (cust) - Aaya / Gaya hisab ke liye */
     function push(c, v, row, txt) { row.sz = variantLabel(t, c, v); row.txt = txt; row.detail = nm(c, v) + txt; rows.push(row); }
     var billNo = {}; sales.forEach(function (x) { if (x && x.id) billNo[x.id] = x.serial; });
-    stockLog.forEach(function (e) { if (!ok(e.category, e.variant)) return; push(e.category, e.variant, { date: e.date, a: Number(e.qty) || 0 }, (e.isOpening ? "Purana stock (opening)" : (e.supplierId ? "Khareeda (supplier)" : "Bana")) + (e.byName ? " - " + e.byName : "")); });
-    gatePasses.forEach(function (g) { if (g.stockCut) return; (g.items || []).forEach(function (it) { if (!ok(it.category, it.variant)) return; push(it.category, it.variant, { date: g.date, b: Number(it.qty) || 0, serial: (g.saleId && billNo[g.saleId]) || rbGpNo(g) || "", cust: g.customerName || "" }, "Gate pass #" + (rbGpNo(g) || "-") + " - " + (g.customerName || "")); }); });
-    returnLog.forEach(function (x) { if (x.stockCut) return; (x.items || []).forEach(function (it) { if (!ok(it.category, it.variant)) return; push(it.category, it.variant, { date: x.date, a: Number(it.qty) || 0, serial: x.serial || "", cust: x.customerName || "" }, "Maal wapas aaya (bill #" + (x.serial || "-") + ") - " + (x.customerName || "")); }); });
+    stockLog.forEach(function (e) { if (!ok(e.category, e.variant)) return; push(e.category, e.variant, { date: e.date, a: Number(e.qty) || 0, src: e, coll: "stockLog" }, (e.isOpening ? "Purana stock (opening)" : (e.supplierId ? "Khareeda (supplier)" : "Bana")) + (e.byName ? " - " + e.byName : "")); });
+    gatePasses.forEach(function (g) { if (g.stockCut) return; (g.items || []).forEach(function (it) { if (!ok(it.category, it.variant)) return; push(it.category, it.variant, { date: g.date, b: Number(it.qty) || 0, src: g, coll: "gatePasses", serial: (g.saleId && billNo[g.saleId]) || rbGpNo(g) || "", cust: g.customerName || "" }, "Gate pass #" + (rbGpNo(g) || "-") + " - " + (g.customerName || "")); }); });
+    returnLog.forEach(function (x) { if (x.stockCut) return; (x.items || []).forEach(function (it) { if (!ok(it.category, it.variant)) return; push(it.category, it.variant, { date: x.date, a: Number(it.qty) || 0, src: x, coll: "returnLog", serial: x.serial || "", cust: x.customerName || "" }, "Maal wapas aaya (bill #" + (x.serial || "-") + ") - " + (x.customerName || "")); }); });
     var ptName = {}; parties.forEach(function (x) { ptName[x.id] = x.name; });
-    partyLog.forEach(function (x) { if (x.stockCut) return; (x.items || []).forEach(function (it) { if (!ok(it.category, it.variant)) return; var row = { date: x.date }; if (x.dir === "in") row.a = Number(it.qty) || 0; else row.b = Number(it.qty) || 0; push(it.category, it.variant, row, (x.dir === "in" ? "Dusri factory se aaya - " : "Dusri factory ko diya - ") + (ptName[x.partyId] || "")); }); });
-    wastageLog.forEach(function (x) { if (!ok(x.category, x.variant)) return; push(x.category, x.variant, { date: x.date, b: Number(x.qty) || 0 }, "Wastage" + (x.reason ? " - " + x.reason : (x.note ? " - " + x.note : ""))); });
+    partyLog.forEach(function (x) { if (x.stockCut) return; (x.items || []).forEach(function (it) { if (!ok(it.category, it.variant)) return; var row = { date: x.date, src: x, coll: "partyLog" }; if (x.dir === "in") row.a = Number(it.qty) || 0; else row.b = Number(it.qty) || 0; push(it.category, it.variant, row, (x.dir === "in" ? "Dusri factory se aaya - " : "Dusri factory ko diya - ") + (ptName[x.partyId] || "")); }); });
+    wastageLog.forEach(function (x) { if (!ok(x.category, x.variant)) return; push(x.category, x.variant, { date: x.date, b: Number(x.qty) || 0, src: x, coll: "wastageLog" }, "Wastage" + (x.reason ? " - " + x.reason : (x.note ? " - " + x.note : ""))); });
     conversionLog.forEach(function (c) {
       var q = Number(c.qty) || 0;
-      if (ok(c.category, c.fromVariant)) push(c.category, c.fromVariant, { date: c.date, b: q }, "Badla gaya: " + variantLabel(t, c.category, c.toVariant) + " mein");
-      if (ok(c.category, c.toVariant)) push(c.category, c.toVariant, { date: c.date, a: q }, "Badal kar aaya: " + variantLabel(t, c.category, c.fromVariant) + " se");
+      if (ok(c.category, c.fromVariant)) push(c.category, c.fromVariant, { date: c.date, b: q, src: c, coll: "conversionLog" }, "Badla gaya: " + variantLabel(t, c.category, c.toVariant) + " mein");
+      if (ok(c.category, c.toVariant)) push(c.category, c.toVariant, { date: c.date, a: q, src: c, coll: "conversionLog" }, "Badal kar aaya: " + variantLabel(t, c.category, c.fromVariant) + " se");
     });
     return rbLedgerSort(rows);
   }
@@ -1827,7 +1827,7 @@ function RaeesBuilderApp() {
     var op = (materialOpening || {}).cement; if (op && Number(op.qty)) rows.push({ date: op.date || "", a: Number(op.qty) || 0, sz: "Aaya", txt: "Purana stock (opening)" });
     var supName = {}; suppliers.forEach(function (x) { supName[x.id] = x.name; });
     var cut = rbMatCut("cement");
-    purchases.forEach(function (x) { if (rbMaterialOf(x) !== "cement" || (x.store || "himmat") !== RB_STORE || !rbAfterCut(x, cut)) return; var q = rbQtyOf(x); if (!q) return; rows.push({ date: x.date, a: q, sz: "Aaya", txt: "Kharid - " + (supName[x.supplierId] || "supplier") + (x.byName ? " (" + x.byName + ")" : "") }); });
+    purchases.forEach(function (x) { if (rbMaterialOf(x) !== "cement" || (x.store || "himmat") !== RB_STORE || !rbAfterCut(x, cut)) return; var q = rbQtyOf(x); if (!q) return; rows.push({ date: x.date, a: q, sz: "Aaya", src: x, coll: "purchases", txt: "Kharid - " + (supName[x.supplierId] || "supplier") + (x.byName ? " (" + x.byName + ")" : "") }); });
     stockLog.forEach(function (e) { var b = Number(e.cementBags) || 0; if (!b) return; rows.push({ date: e.date, b: b, sz: e.category === "slab" ? "Slab par" : "Garder par", txt: "Stock bana - " + variantLabel(t, e.category, e.variant) + " " + (Number(e.qty) || 0) + " nagg" + (e.byName ? " (" + e.byName + ")" : "") }); });
     return rbLedgerSort(rows);
   }
