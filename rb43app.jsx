@@ -1799,16 +1799,19 @@ function RaeesBuilderApp() {
     var rows = [];
     function ok(c, v) { return c === cat && (variant === null || variant === undefined || String(v) === String(variant)); }
     function nm(c, v) { return variant === null || variant === undefined ? variantLabel(t, c, v) + " - " : ""; }
-    stockLog.forEach(function (e) { if (!ok(e.category, e.variant)) return; rows.push({ date: e.date, detail: nm(e.category, e.variant) + (e.isOpening ? "Purana stock (opening)" : (e.supplierId ? "Khareeda (supplier)" : "Bana")) + (e.byName ? " - " + e.byName : ""), a: Number(e.qty) || 0 }); });
-    gatePasses.forEach(function (g) { if (g.stockCut) return; (g.items || []).forEach(function (it) { if (!ok(it.category, it.variant)) return; rows.push({ date: g.date, detail: nm(it.category, it.variant) + "Gate pass #" + (rbGpNo(g) || "-") + " - " + (g.customerName || ""), b: Number(it.qty) || 0 }); }); });
-    returnLog.forEach(function (x) { if (x.stockCut) return; (x.items || []).forEach(function (it) { if (!ok(it.category, it.variant)) return; rows.push({ date: x.date, detail: nm(it.category, it.variant) + "Maal wapas aaya (bill #" + (x.serial || "-") + ") - " + (x.customerName || ""), a: Number(it.qty) || 0 }); }); });
+    /* har line ke sath alag size (sz), tafseel (txt), bill number (serial) aur naam (cust) - Aaya / Gaya hisab ke liye */
+    function push(c, v, row, txt) { row.sz = variantLabel(t, c, v); row.txt = txt; row.detail = nm(c, v) + txt; rows.push(row); }
+    var billNo = {}; sales.forEach(function (x) { if (x && x.id) billNo[x.id] = x.serial; });
+    stockLog.forEach(function (e) { if (!ok(e.category, e.variant)) return; push(e.category, e.variant, { date: e.date, a: Number(e.qty) || 0 }, (e.isOpening ? "Purana stock (opening)" : (e.supplierId ? "Khareeda (supplier)" : "Bana")) + (e.byName ? " - " + e.byName : "")); });
+    gatePasses.forEach(function (g) { if (g.stockCut) return; (g.items || []).forEach(function (it) { if (!ok(it.category, it.variant)) return; push(it.category, it.variant, { date: g.date, b: Number(it.qty) || 0, serial: (g.saleId && billNo[g.saleId]) || rbGpNo(g) || "", cust: g.customerName || "" }, "Gate pass #" + (rbGpNo(g) || "-") + " - " + (g.customerName || "")); }); });
+    returnLog.forEach(function (x) { if (x.stockCut) return; (x.items || []).forEach(function (it) { if (!ok(it.category, it.variant)) return; push(it.category, it.variant, { date: x.date, a: Number(it.qty) || 0, serial: x.serial || "", cust: x.customerName || "" }, "Maal wapas aaya (bill #" + (x.serial || "-") + ") - " + (x.customerName || "")); }); });
     var ptName = {}; parties.forEach(function (x) { ptName[x.id] = x.name; });
-    partyLog.forEach(function (x) { if (x.stockCut) return; (x.items || []).forEach(function (it) { if (!ok(it.category, it.variant)) return; var row = { date: x.date, detail: nm(it.category, it.variant) + (x.dir === "in" ? "Dusri factory se aaya - " : "Dusri factory ko diya - ") + (ptName[x.partyId] || "") }; if (x.dir === "in") row.a = Number(it.qty) || 0; else row.b = Number(it.qty) || 0; rows.push(row); }); });
-    wastageLog.forEach(function (x) { if (!ok(x.category, x.variant)) return; rows.push({ date: x.date, detail: nm(x.category, x.variant) + "Wastage" + (x.reason ? " - " + x.reason : (x.note ? " - " + x.note : "")), b: Number(x.qty) || 0 }); });
+    partyLog.forEach(function (x) { if (x.stockCut) return; (x.items || []).forEach(function (it) { if (!ok(it.category, it.variant)) return; var row = { date: x.date }; if (x.dir === "in") row.a = Number(it.qty) || 0; else row.b = Number(it.qty) || 0; push(it.category, it.variant, row, (x.dir === "in" ? "Dusri factory se aaya - " : "Dusri factory ko diya - ") + (ptName[x.partyId] || "")); }); });
+    wastageLog.forEach(function (x) { if (!ok(x.category, x.variant)) return; push(x.category, x.variant, { date: x.date, b: Number(x.qty) || 0 }, "Wastage" + (x.reason ? " - " + x.reason : (x.note ? " - " + x.note : ""))); });
     conversionLog.forEach(function (c) {
       var q = Number(c.qty) || 0;
-      if (ok(c.category, c.fromVariant)) rows.push({ date: c.date, detail: nm(c.category, c.fromVariant) + "Badla gaya: " + variantLabel(t, c.category, c.toVariant) + " mein", b: q });
-      if (ok(c.category, c.toVariant)) rows.push({ date: c.date, detail: nm(c.category, c.toVariant) + "Badal kar aaya: " + variantLabel(t, c.category, c.fromVariant) + " se", a: q });
+      if (ok(c.category, c.fromVariant)) push(c.category, c.fromVariant, { date: c.date, b: q }, "Badla gaya: " + variantLabel(t, c.category, c.toVariant) + " mein");
+      if (ok(c.category, c.toVariant)) push(c.category, c.toVariant, { date: c.date, a: q }, "Badal kar aaya: " + variantLabel(t, c.category, c.fromVariant) + " se");
     });
     return rbLedgerSort(rows);
   }
