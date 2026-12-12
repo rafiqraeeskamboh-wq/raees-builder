@@ -3082,6 +3082,11 @@ function StockTab(p) {
           color: TC.cream, fontSize: 14, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: "0 5px 14px rgba(0,0,0,0.28)", letterSpacing: 0.2
         }}><span style={{ width: 26, height: 26, borderRadius: 8, background: "rgba(255,255,255,0.2)", display: "flex", alignItems: "center", justifyContent: "center" }}><Ico name="plus" size={16} /></span> List se stock add karein (sab size ek saath)</button>
       ) : null}
+      {isSuperAdm ? (
+        <button onClick={function () { if (cat === "cement") { if (p.onSaveMaterialOpening) setMatOpenOpen(true); } else setOpenStockOpen(true); }} style={{ width: "100%", marginBottom: 10, padding: "11px", borderRadius: 14, border: "1.5px dashed " + TC.amber, background: "rgba(184,121,30,0.08)", color: TC.amber, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Opening stock (purana stock) darj karein - {cat === "cement" ? "Cement" : t(cat)} - Super Admin</button>
+      ) : null}
+      {openStockOpen ? <RbOpeningStockModal t={t} variantsFor={variantsFor} startCat={cat === "cement" ? "garden" : cat} onClose={function () { setOpenStockOpen(false); }} onSave={function (rows, d) { p.onAddOpeningStock(rows, d); rbDraftClear("openingstock"); setOpenStockOpen(false); }} /> : null}
+      {matOpenOpen && p.onSaveMaterialOpening ? <RbMaterialOpeningModal t={t} materials={p.materials || []} value={p.materialOpening || {}} onClose={function () { setMatOpenOpen(false); }} onSave={function (m, d) { p.onSaveMaterialOpening(m, d); setMatOpenOpen(false); }} /> : null}
       {/* sirf list - seedhi khuli (Aaya, Gaya, Maujood); har size ke saath History */}
       {cat === "cement" ? (
         p.cementLedgerRows ? <RbStockLedger key="cement" inline={true} t={t} cat="cement" catName="Cement" unit="bori" sizeHead="" subA="Aaya" subB="Laagat" oneRowMaujood={true} noGayaDetail={true} labelA="Aaya" labelB="Laagat" headA="Aaya (supplier se kharid, purana stock)" headB="Laagat (har din slab par kitni, garder par kitni cement lagi)" rowsFor={function () { return p.cementLedgerRows(); }} /> : null
