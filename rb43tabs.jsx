@@ -2953,143 +2953,12 @@ function StockTab(p) {
         })}
       </div>
 
-      <button onClick={function () { setPartyOpen(true); }} style={{ width: "100%", marginBottom: 14, padding: "13px 14px", borderRadius: 14, border: "none", background: "linear-gradient(135deg, #D49A35 0%, #A9701A 100%)", color: TC.ink, fontSize: 14, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", gap: 10, boxShadow: "0 5px 14px rgba(0,0,0,0.25)", textAlign: "start" }}>
-        <span style={{ width: 34, height: 34, borderRadius: 10, background: "rgba(255,255,255,0.28)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Ico name="swap" size={18} /></span>
-        <span style={{ flex: 1 }}>Dusri factory - slab / garder len-den<div style={{ fontSize: 10.5, fontWeight: 600, opacity: 0.8 }}>Dusri factory ko diya / un se liya maal</div></span>
-        <Ico name="chev" size={16} />
-      </button>
-      {partyOpen ? <RbPartyModal t={t} parties={p.parties || []} partyLog={p.partyLog || []} variantsFor={variantsFor} remainingFor={remainingFor} onAddParty={p.onAddParty} onAddEntry={p.onAddPartyEntry} onClose={function () { setPartyOpen(false); }} /> : null}
+      {/* sirf list - seedhi khuli (Aaya, Gaya, Maujood); har size ke saath History */}
       {cat === "cement" ? (
-        <React.Fragment>
-          {(p.pendingCement && p.pendingCement.length > 0) ? (
-            <div onClick={p.onOpenCement} style={{
-              background: TC.stamp, color: TC.cream, borderRadius: 10, padding: "10px 12px", marginBottom: 14,
-              display: "flex", alignItems: "center", gap: 8, cursor: "pointer"
-            }}>
-              <div style={{ flex: 1, fontSize: 11.5, fontWeight: 700 }}>{t("cementPendingBanner")} ({p.pendingCement.length})</div>
-              <div style={{ fontSize: 11, fontWeight: 800, background: "rgba(0,0,0,0.22)", padding: "6px 10px", borderRadius: 6 }}>{t("cementPromptTitle")}</div>
-            </div>
-          ) : null}
-
-          {(function () {
-            var cm = p.materialTotals ? p.materialTotals("cement") : cementTotals;
-            return (
-              <RbStCard accent="#7A5A3A" icon="grid" title="Cement ka stock" sub="Aayi (kharid + purana), kharch (stock banane mein), baqi - bori">
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
-                  <RbStTile label={t("bagsAdded")} value={cm.added} bg="#F7F1DF" />
-                  <RbStTile label={t("bagsUsed")} value={cm.used} bg="#F7F1DF" color={TC.amber} />
-                  <RbStTile label={t("bagsLeft")} value={cm.remaining} color={rbStColor(cm.remaining)} bg="#EAF3E4" line="#CFE0C4" />
-                </div>
-              </RbStCard>
-            );
-          })()}
-          {p.cementLedgerRows ? <RbLedgerButton onClick={function () { setStockLedger("cement"); }} label="Cement - Aaya / Laagat ka hisab" /> : null}
-        </React.Fragment>
+        p.cementLedgerRows ? <RbStockLedger key="cement" inline={true} t={t} cat="cement" catName="Cement" unit="bori" sizeHead="" subA="Aaya" subB="Laagat" oneRowMaujood={true} noGayaDetail={true} labelA="Aaya" labelB="Laagat" headA="Aaya (supplier se kharid, purana stock)" headB="Laagat (har din slab par kitni, garder par kitni cement lagi)" rowsFor={function () { return p.cementLedgerRows(); }} /> : null
       ) : (
-      <React.Fragment>
-      {!anyStock ? (
-        <div style={{ marginBottom: 12 }}><RbStEmpty>{t("noStockYet")}</RbStEmpty></div>
-      ) : null}
-
-      {canAdd ? (
-        <button onClick={function () { setBulkOpen(true); }} style={{
-          width: "100%", marginBottom: 10, padding: "14px", borderRadius: 14, border: "none", background: "linear-gradient(135deg, #6E9150 0%, " + TC.gardenDark + " 100%)",
-          color: TC.cream, fontSize: 14, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: "0 5px 14px rgba(0,0,0,0.28)", letterSpacing: 0.2
-        }}><span style={{ width: 26, height: 26, borderRadius: 8, background: "rgba(255,255,255,0.2)", display: "flex", alignItems: "center", justifyContent: "center" }}><Ico name="plus" size={16} /></span> List se stock add karein (sab size ek saath)</button>
-      ) : null}
-      {isSuperAdm ? (
-        <button onClick={function () { setOpenStockOpen(true); }} style={{ width: "100%", marginBottom: 10, padding: "11px", borderRadius: 14, border: "1.5px dashed " + TC.amber, background: "rgba(184,121,30,0.08)", color: TC.amber, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Purana stock darj karein (opening) - Super Admin</button>
-      ) : null}
-      {openStockOpen ? <RbOpeningStockModal t={t} variantsFor={variantsFor} startCat={cat} onClose={function () { setOpenStockOpen(false); }} onSave={function (rows, d) { p.onAddOpeningStock(rows, d); rbDraftClear("openingstock"); setOpenStockOpen(false); }} /> : null}
-
-      {p.stockLedgerRows ? <RbLedgerButton onClick={function () { setStockLedger(cat); }} label={t(cat) + " - Aaya / Gaya ka hisab"} /> : null}
-      {true ? (
-        <RbStCard accent={cat === "garden" ? TC.garden : TC.slab} icon="pkg" title={t(cat) + " ka stock"} sub="Har size ka maujood maal (nagg)"
-          right={<span className="rb-mono" style={{ background: cat === "garden" ? TC.garden : TC.slab, color: TC.cream, padding: "4px 10px", borderRadius: 20, fontSize: 12, fontWeight: 800, whiteSpace: "nowrap" }}>{variants.reduce(function (n, v) { return n + remainingFor(cat, v); }, 0)} nagg</span>}>
-          {(function () {
-            var col = cat === "garden" ? TC.garden : TC.slab;
-            var list = rbBachaLast(cat, variants).filter(function (v) { return remainingFor(cat, v) !== 0; });
-            if (!list.length) return <RbStEmpty>Is waqt {t(cat)} stock mein kuch maujood nahi</RbStEmpty>;
-            var ib = { width: 28, height: 28, borderRadius: 8, border: "none", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 };
-            function tile(v) {
-              var remaining = remainingFor(cat, v), bacha = rbIsBacha(cat, v);
-              return (
-                <div key={v} style={{ background: bacha ? "#EAF4FB" : "#FFFDF6", borderRadius: 12, padding: "9px 9px 8px 11px", border: "1px solid " + (bacha ? "#C6DFF0" : "#E6DDC0"), borderLeft: "4px solid " + (bacha ? "#3D8FC9" : col), minWidth: 0 }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
-                    <span className="rb-mono" style={{ fontWeight: 800, fontSize: 13.5, color: bacha ? "#1C6FA8" : TC.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{rbVariantNum(cat, v)}{cat === "garden" ? " ft" : ""}{variantCustomLabel(cat, v) ? " " + variantCustomLabel(cat, v) : ""}</span>
-                    <span style={{ display: "flex", gap: 3 }}>
-                      <button onClick={function () { setHistoryFor(v); }} title="History" style={Object.assign({}, ib, { background: "#EFE6CB", color: TC.ink })}><Ico name="history" size={14} /></button>
-                      {canEdit ? <button onClick={function () { setEditingVariant(v); }} title="Edit" style={Object.assign({}, ib, { background: "transparent", color: TC.inkSoft })}><Ico name="pencil" size={13} /></button> : null}
-                    </span>
-                  </div>
-                  <div className="rb-mono" style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.1, marginTop: 2, color: rbStColor(remaining) }}>{remaining}</div>
-                  <div style={{ fontSize: 9.5, color: TC.inkSoft, fontWeight: 700 }}>nagg maujood</div>
-                </div>
-              );
-            }
-            var main = list.filter(function (v) { return !rbIsBacha(cat, v); }), bach = list.filter(function (v) { return rbIsBacha(cat, v); });
-            var grid = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(128px, 1fr))", gap: 8 };
-            var re = 0; variants.forEach(function (v) { re += remainingFor(cat, v); });
-            return (
-              <React.Fragment>
-                {main.length ? <div style={grid}>{main.map(tile)}</div> : null}
-                {bach.length ? <React.Fragment><RbStSub color="#1C6FA8">Bacha slab</RbStSub><div style={grid}>{bach.map(tile)}</div></React.Fragment> : null}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 12, padding: "11px 14px", borderRadius: 12, background: "linear-gradient(135deg, " + col + " 0%, " + (cat === "garden" ? TC.gardenDark : TC.slabDark) + " 100%)", color: TC.cream }}>
-                  <span style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: 0.4 }}>Kul maujood</span>
-                  <span className="rb-mono" style={{ fontSize: 20, fontWeight: 800 }}>{re} <span style={{ fontSize: 11, opacity: 0.8 }}>nagg</span></span>
-                </div>
-              </React.Fragment>
-            );
-          })()}
-        </RbStCard>
-      ) : (
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {variants.map(function (v) {
-          var added = stockTotals.added[cat][v] || 0;
-          var sold = stockTotals.sold[cat][v] || 0;
-          var remaining = remainingFor(cat, v);
-          return (
-            <div key={v} style={{ background: TC.paper, borderRadius: 8, padding: "10px 12px", display: "flex", alignItems: "center", gap: 10 }}>
-              <div className="rb-mono" style={{ minWidth: 50, fontSize: 14, fontWeight: 700, color: TC.ink }}>{rbVariantNum(cat, v)}{cat === "garden" ? " ft" : ""}{variantCustomLabel(cat, v) ? " " + variantCustomLabel(cat, v) : ""}</div>
-              <div style={{ flex: 1, display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 4 }}>
-                <StatBlock label={t("added")} value={added} />
-                <StatBlock label={t("sold")} value={sold} />
-                <StatBlock label={t("remaining")} value={remaining} bold color={remaining > 0 ? TC.success : (remaining < 0 ? TC.stamp : TC.inkSoft)} />
-              </div>
-              {canEdit ? (
-              <button onClick={function () { setEditingVariant(v); }} style={{
-                width: 28, height: 32, borderRadius: 8, border: "none", background: "transparent",
-                color: TC.inkSoft, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
-              }}>
-                <Ico name="pencil" size={15} />
-              </button>
-              ) : null}
-              <button onClick={function () { setHistoryFor(v); }} style={{
-                width: 32, height: 32, borderRadius: 8, border: "none", background: TC.paperDark,
-                color: TC.ink, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
-              }}>
-                <Ico name="history" size={17} />
-              </button>
-            </div>
-          );
-        })}
-      </div>
+        p.stockLedgerRows ? <RbStockLedger key={cat} inline={true} t={t} cat={cat} variants={rbBachaLast(cat, variantsFor(cat))} rowsFor={p.stockLedgerRows} onHistory={function (v) { setHistoryFor(v); }} /> : null
       )}
-
-      {canEdit ? (
-      <button onClick={function () { setAddingVariant(true); }} style={{
-        width: "100%", marginTop: 0, marginBottom: 10, padding: "11px", borderRadius: 14, border: "1.5px dashed " + TC.concrete,
-        background: "transparent", color: "#A39C8A", fontSize: 12.5, fontWeight: 600, cursor: "pointer",
-        display: "flex", alignItems: "center", justifyContent: "center", gap: 6
-      }}>
-        <Ico name="plus" size={14} /> {t("addNewSize")} — {cat === "garden" ? t("garden") : t("slab")}
-      </button>
-      ) : null}
-      </React.Fragment>
-      )}
-
-      {stockLedger === "cement" && p.cementLedgerRows ? <RbStockLedger t={t} cat="cement" catName="Cement" unit="bori" sizeHead="" subA="Aaya" subB="Laagat" oneRowMaujood={true} noGayaDetail={true} labelA="Aaya" labelB="Laagat" headA="Aaya (supplier se kharid, purana stock)" headB="Laagat (har din slab par kitni, garder par kitni cement lagi)" rowsFor={function () { return p.cementLedgerRows(); }} onClose={function () { setStockLedger(false); }} /> : null}
-      {stockLedger && stockLedger !== "cement" ? <RbStockLedger t={t} cat={stockLedger} variants={rbBachaLast(stockLedger, variantsFor(stockLedger))} rowsFor={p.stockLedgerRows} onClose={function () { setStockLedger(false); }} /> : null}
       {editingVariant !== null ? (
         <EditVariantModal t={t} category={cat} variant={editingVariant}
           onSave={p.onEditVariant} onDelete={p.onDeleteVariant}
@@ -6261,7 +6130,7 @@ function RbMaterialOpeningModal(p) {
    Pichla stock + Aaya - Gaya = Maujood (nagg) */
 function RbStockLedger(p) {
   var t = p.t;
-  rbUseBack(true, p.onClose);
+  rbUseBack(!p.inline, p.onClose);
   var idRef = React.useRef("rbsl" + rbUid());
   var a = React.useState({ preset: "month" }), range = a[0], setRange = a[1];
   /* Hafta: 7 din ka hisab (khulte hi yehi), ‹ › se pichla / agla hafta */
@@ -6286,7 +6155,8 @@ function RbStockLedger(p) {
   function printIt() {
     var el = document.getElementById(idRef.current); if (!el) return;
     var w = window.open("", "_blank"); if (!w) { window.print(); return; }
-    w.document.write("<html><head><title>Stock - " + catName + "</title><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:12px;font-family:Arial,sans-serif;background:#fff'>" + el.outerHTML + "</body></html>");
+    var cl = el.cloneNode(true); Array.prototype.forEach.call(cl.querySelectorAll("[data-supfix]"), function (n) { n.parentNode.removeChild(n); });
+    w.document.write("<html><head><title>Stock - " + catName + "</title><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:12px;font-family:Arial,sans-serif;background:#fff'>" + cl.outerHTML + "</body></html>");
     w.document.close(); w.focus(); setTimeout(function () { w.print(); }, 400);
   }
   var cell = { border: "1px solid #bbb", padding: "1px 3px", fontSize: 10, lineHeight: 1.25, color: "#222", verticalAlign: "middle", whiteSpace: "nowrap" };
@@ -6324,6 +6194,7 @@ function RbStockLedger(p) {
     p.variants.forEach(function (v) { var k = labOf(v); if (!seen[k]) { seen[k] = 1; list.push(k); } });
     return list.concat(sortKeys(dataKeys.filter(function (k) { return !seen[k]; })));
   }
+  var varOf = {}; (Array.isArray(p.variants) ? p.variants : []).forEach(function (v) { varOf[labOf(v)] = v; });
   var RED0 = <span style={{ color: "#C0262D", fontWeight: 700 }}>0</span>;
   function z(v) { return v ? v : RED0; }
   /* aakhir mein Maujood: har size ka Pichla + Aaya - Gaya = Maujood */
@@ -6402,7 +6273,7 @@ function RbStockLedger(p) {
           {keys.length === 0 ? <tr><td colSpan={dayCols.length + 2} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Is waqt mein kuch nahi</td></tr> : keys.map(function (k) {
             return (
               <tr key={k}>
-                <td style={sizeCell}>{k}</td>
+                <td style={sizeCell}>{k}{field === "a" && p.onHistory && varOf[k] !== undefined ? <button data-supfix="1" title="History" onClick={function () { p.onHistory(varOf[k]); }} style={{ marginInlineStart: 4, padding: "0 4px", border: "1px solid #bbb", borderRadius: 4, background: "#EFE6CB", fontSize: 9, cursor: "pointer", lineHeight: 1.4 }}>History</button> : null}</td>
                 {dayCols.map(function (d) { var v = (grid[k] || {})[d]; return <td key={d} style={Object.assign({}, num, { textAlign: "center", color: v ? color : "#C0262D", fontWeight: 700 })}>{z(v)}</td>; })}
                 <td style={Object.assign({}, totC, { textAlign: "center", color: color })}>{z(rowT[k])}</td>
               </tr>
@@ -6418,10 +6289,10 @@ function RbStockLedger(p) {
     );
   }
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)", zIndex: 9500, overflowY: "auto" }}>
-      <div style={{ maxWidth: 560, margin: "0 auto", minHeight: "100vh", padding: "12px 6px", background: TC.appBg }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-          <button onClick={p.onClose} style={{ background: "none", border: "none", color: TC.cream, fontSize: 13, cursor: "pointer", padding: 0 }}>&#8592; Wapas</button>
+    <div style={p.inline ? {} : { position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)", zIndex: 9500, overflowY: "auto" }}>
+      <div style={p.inline ? {} : { maxWidth: 560, margin: "0 auto", minHeight: "100vh", padding: "12px 6px", background: TC.appBg }}>
+        <div style={{ display: "flex", justifyContent: p.inline ? "flex-end" : "space-between", alignItems: "center", marginBottom: 10 }}>
+          {p.inline ? null : <button onClick={p.onClose} style={{ background: "none", border: "none", color: TC.cream, fontSize: 13, cursor: "pointer", padding: 0 }}>&#8592; Wapas</button>}
           <span style={{ display: "flex", gap: 6, alignItems: "flex-start" }}><RbShotBtn targetId={idRef.current} name={"stock-" + p.cat} /><button onClick={printIt} style={{ padding: "8px 14px", borderRadius: 7, border: "none", background: TC.amber, color: TC.ink, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Print / PDF</button></span>
         </div>
         {(function () {
