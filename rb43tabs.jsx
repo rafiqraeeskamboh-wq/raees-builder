@@ -3088,7 +3088,7 @@ function StockTab(p) {
       </React.Fragment>
       )}
 
-      {stockLedger === "cement" && p.cementLedgerRows ? <RbStockLedger t={t} cat="cement" catName="Cement" unit="bori" noSize={true} noBill={true} headA="Aaya (supplier se kharid, purana stock)" headB="Gaya (stock banane mein laga)" rowsFor={function () { return p.cementLedgerRows(); }} onClose={function () { setStockLedger(false); }} /> : null}
+      {stockLedger === "cement" && p.cementLedgerRows ? <RbStockLedger t={t} cat="cement" catName="Cement" unit="bori" sizeHead="" subA="Aaya" subB="Laagat" oneRowMaujood={true} noGayaDetail={true} labelA="Aaya" labelB="Laagat" headA="Aaya (supplier se kharid, purana stock)" headB="Laagat (har din slab par kitni, garder par kitni cement lagi)" rowsFor={function () { return p.cementLedgerRows(); }} onClose={function () { setStockLedger(false); }} /> : null}
       {stockLedger && stockLedger !== "cement" ? <RbStockLedger t={t} cat={stockLedger} variants={rbBachaLast(stockLedger, variantsFor(stockLedger))} rowsFor={p.stockLedgerRows} onClose={function () { setStockLedger(false); }} /> : null}
       {editingVariant !== null ? (
         <EditVariantModal t={t} category={cat} variant={editingVariant}
@@ -6320,9 +6320,10 @@ function RbStockLedger(p) {
   function maujoodList() {
     var m = {};
     function R(k) { return m[k] = m[k] || { op: 0, a: 0, b: 0 }; }
-    befores.forEach(function (x) { R(rowKey(x)).op += (Number(x.a) || 0) - (Number(x.b) || 0); });
-    ins.forEach(function (x) { R(rowKey(x)).a += Number(x.a) || 0; });
-    outs.forEach(function (x) { R(rowKey(x)).b += Number(x.b) || 0; });
+    function mk(x) { return p.oneRowMaujood ? catName : rowKey(x); }
+    befores.forEach(function (x) { R(mk(x)).op += (Number(x.a) || 0) - (Number(x.b) || 0); });
+    ins.forEach(function (x) { R(mk(x)).a += Number(x.a) || 0; });
+    outs.forEach(function (x) { R(mk(x)).b += Number(x.b) || 0; });
     var keys = sortKeys(Object.keys(m)).filter(function (k) { var o = m[k]; return o.op || o.a || o.b; });
     var T = { op: 0, a: 0, b: 0 }; keys.forEach(function (k) { T.op += m[k].op; T.a += m[k].a; T.b += m[k].b; });
     var c = Object.assign({}, num, { textAlign: "center" });
@@ -6330,10 +6331,10 @@ function RbStockLedger(p) {
     return (
       <table style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead><tr>
-          <th style={Object.assign({}, head, { textAlign: "left" })}>{noSize ? "" : "Size"}</th>
+          <th style={Object.assign({}, head, { textAlign: "left" })}>{noSize || p.oneRowMaujood ? "" : "Size"}</th>
           <th style={head}>Pichla</th>
-          <th style={Object.assign({}, head, { color: "#1E7A3C" })}>Aaya</th>
-          <th style={Object.assign({}, head, { color: "#B0262B" })}>Gaya</th>
+          <th style={Object.assign({}, head, { color: "#1E7A3C" })}>{p.labelA || "Aaya"}</th>
+          <th style={Object.assign({}, head, { color: "#B0262B" })}>{p.labelB || "Gaya"}</th>
           <th style={Object.assign({}, head, { color: "#1F3F8A" })}>Maujood</th>
         </tr></thead>
         <tbody>
@@ -6375,7 +6376,7 @@ function RbStockLedger(p) {
       <table style={{ borderCollapse: "collapse", minWidth: "100%" }}>
         <thead>
           <tr>
-            <th rowSpan={2} style={sizeHead}>{noSize ? "" : "Size"}</th>
+            <th rowSpan={2} style={sizeHead}>{noSize ? "" : (p.sizeHead !== undefined ? p.sizeHead : "Size")}</th>
             {dayCols.map(function (d) { return <th key={d} style={head}>{d.slice(8, 10) + "/" + d.slice(5, 7)}</th>; })}
             <th rowSpan={2} style={Object.assign({}, head, { color: color })}>Kul</th>
           </tr>
@@ -6426,10 +6427,44 @@ function RbStockLedger(p) {
           <div style={{ textAlign: "center", fontSize: 11.5, color: "#333", marginBottom: 8 }}>{dated}</div>
 
           <div style={{ fontSize: 14, fontWeight: 700, color: "#1E7A3C", margin: "6px 0 4px" }}>{p.headA || "Aaya (bana, purana stock, wapas aaya)"}</div>
-          <div style={{ overflowX: "auto" }}>{pivot(ins, "a", "#1E7A3C", noSize ? "Aaya" : "Bana")}</div>
+          <div style={{ overflowX: "auto" }}>{pivot(ins, "a", "#1E7A3C", p.subA || (noSize ? "Aaya" : "Bana"))}</div>
 
           <div style={{ fontSize: 14, fontWeight: 700, color: "#B0262B", margin: "12px 0 4px" }}>{p.headB || "Gaya (gate pass, wastage)"}</div>
-          <div style={{ overflowX: "auto" }}>{pivot(outs, "b", "#B0262B", "Gaya")}</div>
+          <div style={{ overflowX: "auto" }}>{pivot(outs, "b", "#B0262B", p.subB || "Gaya")}</div>
+          {p.noGayaDetail ? null : (function () {
+            var run = 0;
+            return (
+              <React.Fragment>
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: "#B0262B", margin: "10px 0 4px" }}>Gaya ki tafseel</div>
+                <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                  <thead><tr>
+                    <th style={head}>Date</th>
+                    {noBill ? null : <th style={head}>Bill No</th>}
+                    {noSize ? null : <th style={head}>Size</th>}
+                    <th style={head}>Naam / Tafseel</th>
+                    <th style={Object.assign({}, head, { color: "#B0262B" })}>Gaya</th>
+                    <th style={head}>Kul</th>
+                  </tr></thead>
+                  <tbody>
+                    {outs.length === 0 ? <tr><td colSpan={6 - (noBill ? 1 : 0) - (noSize ? 1 : 0)} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Kuch nahi gaya</td></tr> : outs.map(function (x, i) {
+                      run += Number(x.b) || 0;
+                      var hasBill = x.serial !== undefined && x.serial !== "";
+                      return (
+                        <tr key={i}>
+                          <td style={cell}>{rbDate(x.date)}</td>
+                          {noBill ? null : <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{hasBill ? x.serial : "-"}</td>}
+                          {noSize ? null : <td style={Object.assign({}, cell, { fontWeight: 700 })}>{szOf(x)}</td>}
+                          <td style={wrap}>{hasBill ? (x.cust || "-") : txtOf(x)}</td>
+                          <td style={Object.assign({}, num, { color: "#B0262B", fontWeight: 700 })}>{x.b}</td>
+                          <td style={num}>{run}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </React.Fragment>
+            );
+          })()}
 
           <div style={{ fontSize: 14, fontWeight: 700, color: "#1F3F8A", margin: "12px 0 4px" }}>Maujood ({rbDate(r.to && r.to < rbToday() ? r.to : rbToday())} tak)</div>
           {maujoodList()}
@@ -6438,11 +6473,11 @@ function RbStockLedger(p) {
             <tbody>
               <tr><td style={sumL}>Pichla stock (Opening)</td><td style={Object.assign({}, sumR, { color: rbSignClr(opening) })}>{opening} {unit}</td></tr>
               <tr><td style={sumL}>Aaya (kul)</td><td style={Object.assign({}, sumR, { color: "#1E7A3C" })}>{inRun} {unit}</td></tr>
-              <tr><td style={sumL}>Gaya (kul)</td><td style={Object.assign({}, sumR, { color: "#B0262B" })}>{outRun} {unit}</td></tr>
+              <tr><td style={sumL}>{p.labelB || "Gaya"} (kul)</td><td style={Object.assign({}, sumR, { color: "#B0262B" })}>{outRun} {unit}</td></tr>
               <tr><td style={Object.assign({}, sumL, { fontSize: 13, background: "#F6F1E1" })}>Maujood stock (Closing)</td><td style={Object.assign({}, sumR, { fontSize: 13, background: "#F6F1E1", color: rbSignClr(closing) })}>{closing} {unit}</td></tr>
             </tbody>
           </table>
-          <div style={{ fontSize: 10, color: "#555", marginTop: 6 }}>Pichla stock + Aaya - Gaya = Maujood stock.</div>
+          <div style={{ fontSize: 10, color: "#555", marginTop: 6 }}>Pichla stock + Aaya - {p.labelB || "Gaya"} = Maujood stock.</div>
         </div>
       </div>
     </div>

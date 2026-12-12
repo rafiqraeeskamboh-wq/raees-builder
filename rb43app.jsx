@@ -1824,10 +1824,10 @@ function RaeesBuilderApp() {
   /* cement ka ledger: aaya = purana stock + supplier se kharid (isi store ki), gaya = stock banane mein lagi bori */
   function cementLedgerRows() {
     var rows = [];
-    var op = (materialOpening || {}).cement; if (op && Number(op.qty)) rows.push({ date: op.date || "", a: Number(op.qty) || 0, txt: "Purana stock (opening)" });
+    var op = (materialOpening || {}).cement; if (op && Number(op.qty)) rows.push({ date: op.date || "", a: Number(op.qty) || 0, sz: "Aaya", txt: "Purana stock (opening)" });
     var supName = {}; suppliers.forEach(function (x) { supName[x.id] = x.name; });
-    purchases.forEach(function (x) { if (rbMaterialOf(x) !== "cement" || (x.store || "himmat") !== RB_STORE) return; var q = rbQtyOf(x); if (!q) return; rows.push({ date: x.date, a: q, txt: "Kharid - " + (supName[x.supplierId] || "supplier") + (x.byName ? " (" + x.byName + ")" : "") }); });
-    stockLog.forEach(function (e) { var b = Number(e.cementBags) || 0; if (!b) return; rows.push({ date: e.date, b: b, txt: "Stock bana - " + variantLabel(t, e.category, e.variant) + " " + (Number(e.qty) || 0) + " nagg" + (e.byName ? " (" + e.byName + ")" : "") }); });
+    purchases.forEach(function (x) { if (rbMaterialOf(x) !== "cement" || (x.store || "himmat") !== RB_STORE) return; var q = rbQtyOf(x); if (!q) return; rows.push({ date: x.date, a: q, sz: "Aaya", txt: "Kharid - " + (supName[x.supplierId] || "supplier") + (x.byName ? " (" + x.byName + ")" : "") }); });
+    stockLog.forEach(function (e) { var b = Number(e.cementBags) || 0; if (!b) return; rows.push({ date: e.date, b: b, sz: e.category === "slab" ? "Slab par" : "Garder par", txt: "Stock bana - " + variantLabel(t, e.category, e.variant) + " " + (Number(e.qty) || 0) + " nagg" + (e.byName ? " (" + e.byName + ")" : "") }); });
     return rbLedgerSort(rows);
   }
 
