@@ -6246,7 +6246,11 @@ function RbStockLedger(p) {
   rbUseBack(true, p.onClose);
   var idRef = React.useRef("rbsl" + rbUid());
   var a = React.useState({ preset: "month" }), range = a[0], setRange = a[1];
-  var r = resolveRange(range);
+  /* Hafta: 7 din ka hisab (khulte hi yehi), ‹ › se pichla / agla hafta */
+  var wm = React.useState("week"), mode = wm[0], setMode = wm[1];
+  var we = React.useState(rbToday()), weekEnd = we[0], setWeekEnd = we[1];
+  function dShift(d, n) { var x = new Date(d + "T00:00:00"); x.setDate(x.getDate() + n); return isoOf(x); }
+  var r = mode === "week" ? { from: dShift(weekEnd, -6), to: weekEnd } : resolveRange(range);
   var all = p.rowsFor(p.cat, null) || [];
   var opening = 0, ins = [], outs = [];
   all.forEach(function (x) {
@@ -6283,7 +6287,18 @@ function RbStockLedger(p) {
           <button onClick={p.onClose} style={{ background: "none", border: "none", color: TC.cream, fontSize: 13, cursor: "pointer", padding: 0 }}>&#8592; Wapas</button>
           <span style={{ display: "flex", gap: 6, alignItems: "flex-start" }}><RbShotBtn targetId={idRef.current} name={"stock-" + p.cat} /><button onClick={printIt} style={{ padding: "8px 14px", borderRadius: 7, border: "none", background: TC.amber, color: TC.ink, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Print / PDF</button></span>
         </div>
-        <RangeFilter t={t} range={range} onChange={setRange} />
+        {(function () {
+          var on = mode === "week", canNext = weekEnd < rbToday();
+          var nb = { width: 38, padding: "7px 0", borderRadius: 8, border: "1.5px solid " + (on ? TC.amber : "#3A362C"), background: "transparent", color: on ? TC.amber : "#A39C8A", fontSize: 16, fontWeight: 800, cursor: "pointer" };
+          return (
+            <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 8 }}>
+              <button onClick={function () { setMode("week"); setWeekEnd(dShift(on ? weekEnd : rbToday(), on ? -7 : 0)); }} style={nb}>&#8249;</button>
+              <button onClick={function () { setMode("week"); }} style={{ flex: 1, padding: "8px 6px", borderRadius: 8, border: "1.5px solid " + (on ? TC.amber : "#3A362C"), background: on ? TC.amber : "transparent", color: on ? TC.ink : "#A39C8A", fontSize: 12.5, fontWeight: 800, cursor: "pointer" }}>Hafta: {rbDate(dShift(weekEnd, -6))} - {rbDate(weekEnd)}</button>
+              <button disabled={on && !canNext} onClick={function () { setMode("week"); if (on && canNext) { var n = dShift(weekEnd, 7); setWeekEnd(n > rbToday() ? rbToday() : n); } }} style={Object.assign({}, nb, { opacity: on && !canNext ? 0.35 : 1, cursor: on && !canNext ? "default" : "pointer" })}>&#8250;</button>
+            </div>
+          );
+        })()}
+        <RangeFilter t={t} range={mode === "week" ? { preset: "-" } : range} onChange={function (x) { setMode("range"); setRange(x); }} />
         <div id={idRef.current} data-shot="1" style={{ background: "#fff", borderRadius: 6, padding: "10px 4px", overflowX: "auto", fontFamily: "Arial, Helvetica, sans-serif" }}>
           <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, color: "#B0262B" }}>{t("appName")} - {rbStoreName()}</div>
           <RbTagline color="#9A6A12" size={12} />
