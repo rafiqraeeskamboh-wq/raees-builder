@@ -1826,7 +1826,8 @@ function RaeesBuilderApp() {
     var rows = [];
     var op = (materialOpening || {}).cement; if (op && Number(op.qty)) rows.push({ date: op.date || "", a: Number(op.qty) || 0, sz: "Aaya", txt: "Purana stock (opening)" });
     var supName = {}; suppliers.forEach(function (x) { supName[x.id] = x.name; });
-    purchases.forEach(function (x) { if (rbMaterialOf(x) !== "cement" || (x.store || "himmat") !== RB_STORE) return; var q = rbQtyOf(x); if (!q) return; rows.push({ date: x.date, a: q, sz: "Aaya", txt: "Kharid - " + (supName[x.supplierId] || "supplier") + (x.byName ? " (" + x.byName + ")" : "") }); });
+    var cut = rbMatCut("cement");
+    purchases.forEach(function (x) { if (rbMaterialOf(x) !== "cement" || (x.store || "himmat") !== RB_STORE || !rbAfterCut(x, cut)) return; var q = rbQtyOf(x); if (!q) return; rows.push({ date: x.date, a: q, sz: "Aaya", txt: "Kharid - " + (supName[x.supplierId] || "supplier") + (x.byName ? " (" + x.byName + ")" : "") }); });
     stockLog.forEach(function (e) { var b = Number(e.cementBags) || 0; if (!b) return; rows.push({ date: e.date, b: b, sz: e.category === "slab" ? "Slab par" : "Garder par", txt: "Stock bana - " + variantLabel(t, e.category, e.variant) + " " + (Number(e.qty) || 0) + " nagg" + (e.byName ? " (" + e.byName + ")" : "") }); });
     return rbLedgerSort(rows);
   }
@@ -1865,9 +1866,13 @@ function RaeesBuilderApp() {
   var gardenVariants = uniqSorted("garden", GARDEN_LENGTHS, customVariants.garden);
   var slabVariants = uniqSorted("slab", SLAB_SIZES, customVariants.slab);
   /* ---------------- supplier / cement ---------------- */
+  /* stock 00 (material-cut): us waqt se pehle ki kharid stock mein nahi ginti - supplier ka khata waisa hi rehta hai */
+  function rbMatCut(mid) { var m = rbGet("material-cut", {}); return (m && m[mid]) || ""; }
+  function rbAfterCut(x, cut) { if (!cut) return true; var c = x.createdAt || (String(x.date || "") + "T23:59:59"); return String(c) > cut; }
   function materialTotals(materialId) {
     var opening = Number(((materialOpening || {})[materialId] || {}).qty) || 0; /* Super Admin ka darj kiya purana maal */
-    var added = opening + purchases.reduce(function (n, x) { return (rbMaterialOf(x) === materialId && (x.store || "himmat") === RB_STORE) ? n + rbQtyOf(x) : n; }, 0);
+    var cut = rbMatCut(materialId);
+    var added = opening + purchases.reduce(function (n, x) { return (rbMaterialOf(x) === materialId && (x.store || "himmat") === RB_STORE && rbAfterCut(x, cut)) ? n + rbQtyOf(x) : n; }, 0);
     var used = materialId === "cement" ? stockLog.reduce(function (n, e) { return n + (Number(e.cementBags) || 0); }, 0) : 0;
     return { opening: opening, added: added, used: used, remaining: added - used };
   }
