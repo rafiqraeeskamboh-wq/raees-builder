@@ -773,6 +773,11 @@ function RbBillsTable(p) {
   var dated = rng === "all" ? "Shuru se ab tak" : (f === (tt || rbToday()) ? rbDate(f) : rbDate(f) + " - " + rbDate(tt || rbToday()));
   return (
     <div>
+      <div style={{ position: "relative", marginBottom: 10 }}>
+        <span style={{ position: "absolute", left: 12, top: 12, color: TC.amber }}><Ico name="search" size={17} /></span>
+        <input value={q} onChange={function (e) { setQ(e.target.value); }} placeholder="Talash: bill number ya customer ka naam" style={Object.assign({}, rbInput(), { background: TC.paper, color: TC.ink, border: "2px solid " + TC.amber, paddingInlineStart: 38, fontSize: 14, fontWeight: 600 })} />
+        {q ? <button onClick={function () { setQ(""); }} style={{ position: "absolute", right: 8, top: 7, padding: "4px 9px", borderRadius: 6, border: "none", background: "#D9CFB4", color: TC.ink, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>&#10005;</button> : null}
+      </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
         {[["today", "Aaj"], ["7", "7 din"], ["month", "Is mahine"], ["all", "Sab"], ["custom", "Custom"]].map(function (o) { return <button key={o[0]} onClick={function () { setRng(o[0]); }} style={pill(rng === o[0])}>{o[1]}</button>; })}
       </div>
@@ -782,7 +787,6 @@ function RbBillsTable(p) {
           <input type="date" value={to} onChange={function (e) { setTo(e.target.value); }} style={dIn} />
         </div>
       ) : null}
-      <input value={q} onChange={function (e) { setQ(e.target.value); }} placeholder="Bill number ya customer ka naam" style={Object.assign({}, rbInput(), { background: TC.appBg2, color: TC.cream, border: "1.5px solid #3A362C", marginBottom: 8 })} />
       <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
         <RbShotBtn targetId={idRef.current} name="bills" />
         <button onClick={printIt} style={{ flex: 1, padding: "8px 14px", borderRadius: 7, border: "none", background: TC.amber, color: TC.ink, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Print / PDF</button>
@@ -6733,6 +6737,11 @@ function RbBillWasooliLedger(p) {
   var dated = rng === "all" ? "Shuru se ab tak" : (f === (tt || rbToday()) ? rbDate(f) : rbDate(f) + " - " + rbDate(tt || rbToday()));
   return (
     <div>
+      <div style={{ position: "relative", marginBottom: 10 }}>
+        <span style={{ position: "absolute", left: 12, top: 12, color: TC.amber }}><Ico name="search" size={17} /></span>
+        <input value={q} onChange={function (e) { setQ(e.target.value); }} placeholder="Talash: bill number ya customer ka naam" style={Object.assign({}, rbInput(), { background: TC.paper, color: TC.ink, border: "2px solid " + TC.amber, paddingInlineStart: 38, fontSize: 14, fontWeight: 600 })} />
+        {q ? <button onClick={function () { setQ(""); }} style={{ position: "absolute", right: 8, top: 7, padding: "4px 9px", borderRadius: 6, border: "none", background: "#D9CFB4", color: TC.ink, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>&#10005;</button> : null}
+      </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
         {[["today", "Aaj"], ["7", "7 din"], ["month", "Is mahine"], ["all", "Sab"], ["custom", "Custom"]].map(function (o) { return <button key={o[0]} onClick={function () { setRng(o[0]); }} style={pill(rng === o[0])}>{o[1]}</button>; })}
       </div>
@@ -6742,7 +6751,6 @@ function RbBillWasooliLedger(p) {
           <input type="date" value={to} onChange={function (e) { setTo(e.target.value); }} style={dIn} />
         </div>
       ) : null}
-      <input value={q} onChange={function (e) { setQ(e.target.value); }} placeholder="Bill number ya customer ka naam" style={Object.assign({}, rbInput(), { background: TC.appBg2, color: TC.cream, border: "1.5px solid #3A362C", marginBottom: 8 })} />
       <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
         <RbShotBtn targetId={idRef.current} name="bill-ledger" />
         <button onClick={printIt} style={{ flex: 1, padding: "8px 14px", borderRadius: 7, border: "none", background: TC.amber, color: TC.ink, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Print / PDF</button>
