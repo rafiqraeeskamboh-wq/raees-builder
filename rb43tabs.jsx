@@ -2879,7 +2879,6 @@ function StockTab(p) {
   var svw = React.useState(function () { return rbUiGet("stockView", "list") || "list"; }), stockView = svw[0], setStockView = svw[1];
   var isSuperAdm = canEdit && rbIsSuper() && !!p.onAddOpeningStock;
   React.useEffect(function () { rbUiSet("open:bulkstock", bulkOpen ? 1 : null); if (!bulkOpen) rbDraftClear("bulkstock"); }, [bulkOpen]);
-  var variants = variantsFor(cat);
   var anyStock = Object.keys(stockTotals.added.garden).length > 0 || Object.keys(stockTotals.added.slab).length > 0;
 
   function categoryTotal(category) {
@@ -2892,29 +2891,9 @@ function StockTab(p) {
     return { added: added, sold: sold, remaining: remaining };
   }
 
-  return (
-    <div style={{ padding: "14px 14px 4px" }}>
-      {p.stockReport ? <RbStockRangeReport t={t} report={p.stockReport} variantsFor={variantsFor} /> : null}
-      <StockSummaryCard t={t} stockLog={stockLog} />
-
-      <CementSummaryCard t={t} stockLog={stockLog} purchases={p.purchases} suppliers={p.suppliers} cementTotals={p.cementTotals} />
-
-      {(p.pendingCement && p.pendingCement.length > 0) ? (
-        <div onClick={p.onOpenCement} style={{
-          background: TC.stamp, color: TC.cream, borderRadius: 10, padding: "10px 12px", marginBottom: 14,
-          display: "flex", alignItems: "center", gap: 8, cursor: "pointer"
-        }}>
-          <div style={{ flex: 1, fontSize: 11.5, fontWeight: 700 }}>{t("cementPendingBanner")} ({p.pendingCement.length})</div>
-          <div style={{ fontSize: 11, fontWeight: 800, background: "rgba(0,0,0,0.22)", padding: "6px 10px", borderRadius: 6 }}>{t("cementPromptTitle")}</div>
-        </div>
-      ) : null}
-
-      <button onClick={function () { setPartyOpen(true); }} style={{ width: "100%", marginBottom: 14, padding: "13px 14px", borderRadius: 14, border: "none", background: "linear-gradient(135deg, #D49A35 0%, #A9701A 100%)", color: TC.ink, fontSize: 14, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", gap: 10, boxShadow: "0 5px 14px rgba(0,0,0,0.25)", textAlign: "start" }}>
-        <span style={{ width: 34, height: 34, borderRadius: 10, background: "rgba(255,255,255,0.28)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Ico name="swap" size={18} /></span>
-        <span style={{ flex: 1 }}>Dusri factory - slab / garder len-den<div style={{ fontSize: 10.5, fontWeight: 600, opacity: 0.8 }}>Dusri factory ko diya / un se liya maal</div></span>
-        <Ico name="chev" size={16} />
-      </button>
-      {partyOpen ? <RbPartyModal t={t} parties={p.parties || []} partyLog={p.partyLog || []} variantsFor={variantsFor} remainingFor={remainingFor} onAddParty={p.onAddParty} onAddEntry={p.onAddPartyEntry} onClose={function () { setPartyOpen(false); }} /> : null}
+  if (p.mode === "extras") {
+    return (
+      <div>
       {p.canSupplier ? (
       <RbStCard accent="#7A5A3A" icon="grid" title={t("materials")} sub="Cement, ret, crush waghera - aayi, kharch, baqi">
         {isSuperAdm && p.onSaveMaterialOpening ? <button onClick={function () { setMatOpenOpen(true); }} style={{ width: "100%", marginBottom: 8, padding: "8px", borderRadius: 7, border: "1.5px dashed " + TC.amber, background: "transparent", color: "#8A5A10", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Maal ka purana stock (opening) - Super Admin</button> : null}
@@ -2951,27 +2930,63 @@ function StockTab(p) {
       </RbStCard>
       ) : null}
 
-      {/* Garder / Slab maujood - bara card, dabane se neeche us ki list */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
-        {["garden", "slab"].map(function (cc) {
-          var tot = categoryTotal(cc), on = cat === cc, cl = cc === "garden" ? TC.garden : TC.slab, dk = cc === "garden" ? TC.gardenDark : TC.slabDark;
+      </div>
+    );
+  }
+  var variants = cat === "cement" ? [] : variantsFor(cat);
+  return (
+    <div style={{ padding: "14px 14px 4px" }}>
+      {/* Stock: sirf 3 list - Garder, Slab, Cement (dabane se us ki list) */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 14 }}>
+        {["garden", "slab", "cement"].map(function (cc) {
+          var isCem = cc === "cement";
+          var cm = isCem ? (p.materialTotals ? p.materialTotals("cement") : cementTotals) : null;
+          var tot = isCem ? { remaining: cm.remaining, added: cm.added, sold: cm.used } : categoryTotal(cc);
+          var on = cat === cc, cl = isCem ? "#7A5A3A" : (cc === "garden" ? TC.garden : TC.slab), dk = isCem ? "#4E3A24" : (cc === "garden" ? TC.gardenDark : TC.slabDark);
           return (
-            <button key={cc} onClick={function () { setCat(cc); }} style={{ textAlign: "start", padding: "14px 14px 12px", borderRadius: 18, cursor: "pointer", border: "2.5px solid " + (on ? "#F2C46B" : "transparent"), background: "linear-gradient(140deg, " + cl + " 0%, " + dk + " 100%)", color: TC.cream, boxShadow: on ? "0 8px 20px rgba(0,0,0,0.35)" : "0 4px 12px rgba(0,0,0,0.25)", opacity: on ? 1 : 0.82, position: "relative", overflow: "hidden" }}>
-              <span style={{ position: "absolute", right: -18, top: -18, width: 80, height: 80, borderRadius: "50%", background: "rgba(255,255,255,0.08)" }} />
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", opacity: 0.9 }}>{t(cc)} · Maujood</span>
-                {on ? <span style={{ width: 20, height: 20, borderRadius: "50%", background: "#F2C46B", color: TC.ink, display: "flex", alignItems: "center", justifyContent: "center" }}><Ico name="check" size={12} /></span> : null}
-              </div>
-              <div className="rb-mono" style={{ fontSize: 32, fontWeight: 800, lineHeight: 1.1, margin: "6px 0 4px", color: tot.remaining < 0 ? "#FFB4A8" : TC.cream }}>{tot.remaining}<span style={{ fontSize: 12, fontWeight: 700, opacity: 0.8, marginLeft: 4 }}>nagg</span></div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 10.5 }}>
-                <span style={{ background: "rgba(255,255,255,0.16)", padding: "2px 8px", borderRadius: 20 }}>Bana <b className="rb-mono">{tot.added}</b></span>
-                <span style={{ background: "rgba(255,255,255,0.16)", padding: "2px 8px", borderRadius: 20 }}>Bika <b className="rb-mono">{tot.sold}</b></span>
-              </div>
+            <button key={cc} onClick={function () { setCat(cc); }} style={{ textAlign: "start", padding: "12px 10px 10px", borderRadius: 16, cursor: "pointer", border: "2.5px solid " + (on ? "#F2C46B" : "transparent"), background: "linear-gradient(140deg, " + cl + " 0%, " + dk + " 100%)", color: TC.cream, boxShadow: on ? "0 6px 16px rgba(0,0,0,0.35)" : "0 3px 8px rgba(0,0,0,0.2)", position: "relative", overflow: "hidden", opacity: on ? 1 : 0.85 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.5, textTransform: "uppercase" }}>{isCem ? "Cement" : t(cc)}</div>
+              <div className="rb-mono" style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.1, margin: "6px 0 2px", color: tot.remaining < 0 ? "#FFB4A8" : TC.cream }}>{tot.remaining}</div>
+              <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.85 }}>{isCem ? "bori maujood" : "nagg maujood"}</div>
             </button>
           );
         })}
       </div>
 
+      <button onClick={function () { setPartyOpen(true); }} style={{ width: "100%", marginBottom: 14, padding: "13px 14px", borderRadius: 14, border: "none", background: "linear-gradient(135deg, #D49A35 0%, #A9701A 100%)", color: TC.ink, fontSize: 14, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", gap: 10, boxShadow: "0 5px 14px rgba(0,0,0,0.25)", textAlign: "start" }}>
+        <span style={{ width: 34, height: 34, borderRadius: 10, background: "rgba(255,255,255,0.28)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Ico name="swap" size={18} /></span>
+        <span style={{ flex: 1 }}>Dusri factory - slab / garder len-den<div style={{ fontSize: 10.5, fontWeight: 600, opacity: 0.8 }}>Dusri factory ko diya / un se liya maal</div></span>
+        <Ico name="chev" size={16} />
+      </button>
+      {partyOpen ? <RbPartyModal t={t} parties={p.parties || []} partyLog={p.partyLog || []} variantsFor={variantsFor} remainingFor={remainingFor} onAddParty={p.onAddParty} onAddEntry={p.onAddPartyEntry} onClose={function () { setPartyOpen(false); }} /> : null}
+      {cat === "cement" ? (
+        <React.Fragment>
+          {(p.pendingCement && p.pendingCement.length > 0) ? (
+            <div onClick={p.onOpenCement} style={{
+              background: TC.stamp, color: TC.cream, borderRadius: 10, padding: "10px 12px", marginBottom: 14,
+              display: "flex", alignItems: "center", gap: 8, cursor: "pointer"
+            }}>
+              <div style={{ flex: 1, fontSize: 11.5, fontWeight: 700 }}>{t("cementPendingBanner")} ({p.pendingCement.length})</div>
+              <div style={{ fontSize: 11, fontWeight: 800, background: "rgba(0,0,0,0.22)", padding: "6px 10px", borderRadius: 6 }}>{t("cementPromptTitle")}</div>
+            </div>
+          ) : null}
+
+          {(function () {
+            var cm = p.materialTotals ? p.materialTotals("cement") : cementTotals;
+            return (
+              <RbStCard accent="#7A5A3A" icon="grid" title="Cement ka stock" sub="Aayi (kharid + purana), kharch (stock banane mein), baqi - bori">
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
+                  <RbStTile label={t("bagsAdded")} value={cm.added} bg="#F7F1DF" />
+                  <RbStTile label={t("bagsUsed")} value={cm.used} bg="#F7F1DF" color={TC.amber} />
+                  <RbStTile label={t("bagsLeft")} value={cm.remaining} color={rbStColor(cm.remaining)} bg="#EAF3E4" line="#CFE0C4" />
+                </div>
+              </RbStCard>
+            );
+          })()}
+          {p.cementLedgerRows ? <RbLedgerButton onClick={function () { setStockLedger("cement"); }} label="Cement - Aaya / Gaya ka hisab" /> : null}
+        </React.Fragment>
+      ) : (
+      <React.Fragment>
       {!anyStock ? (
         <div style={{ marginBottom: 12 }}><RbStEmpty>{t("noStockYet")}</RbStEmpty></div>
       ) : null}
@@ -2987,9 +3002,7 @@ function StockTab(p) {
       ) : null}
       {openStockOpen ? <RbOpeningStockModal t={t} variantsFor={variantsFor} startCat={cat} onClose={function () { setOpenStockOpen(false); }} onSave={function (rows, d) { p.onAddOpeningStock(rows, d); rbDraftClear("openingstock"); setOpenStockOpen(false); }} /> : null}
 
-      {p.stockLedgerRows ? <RbLedgerButton onClick={function () { setStockLedger("garden"); }} label={t("garden") + " - Aaya / Gaya ka hisab"} /> : null}
-      {p.stockLedgerRows ? <RbLedgerButton onClick={function () { setStockLedger("slab"); }} label={t("slab") + " - Aaya / Gaya ka hisab"} /> : null}
-      {stockLedger ? <RbStockLedger t={t} cat={stockLedger} variants={rbBachaLast(stockLedger, variantsFor ? variantsFor(stockLedger) : variants)} rowsFor={p.stockLedgerRows} onClose={function () { setStockLedger(false); }} /> : null}
+      {p.stockLedgerRows ? <RbLedgerButton onClick={function () { setStockLedger(cat); }} label={t(cat) + " - Aaya / Gaya ka hisab"} /> : null}
       {true ? (
         <RbStCard accent={cat === "garden" ? TC.garden : TC.slab} icon="pkg" title={t(cat) + " ka stock"} sub="Har size ka maujood maal (nagg)"
           right={<span className="rb-mono" style={{ background: cat === "garden" ? TC.garden : TC.slab, color: TC.cream, padding: "4px 10px", borderRadius: 20, fontSize: 12, fontWeight: 800, whiteSpace: "nowrap" }}>{variants.reduce(function (n, v) { return n + remainingFor(cat, v); }, 0)} nagg</span>}>
@@ -3072,7 +3085,11 @@ function StockTab(p) {
         <Ico name="plus" size={14} /> {t("addNewSize")} — {cat === "garden" ? t("garden") : t("slab")}
       </button>
       ) : null}
+      </React.Fragment>
+      )}
 
+      {stockLedger === "cement" && p.cementLedgerRows ? <RbStockLedger t={t} cat="cement" catName="Cement" unit="bori" noSize={true} noBill={true} headA="Aaya (supplier se kharid, purana stock)" headB="Gaya (stock banane mein laga)" rowsFor={function () { return p.cementLedgerRows(); }} onClose={function () { setStockLedger(false); }} /> : null}
+      {stockLedger && stockLedger !== "cement" ? <RbStockLedger t={t} cat={stockLedger} variants={rbBachaLast(stockLedger, variantsFor(stockLedger))} rowsFor={p.stockLedgerRows} onClose={function () { setStockLedger(false); }} /> : null}
       {editingVariant !== null ? (
         <EditVariantModal t={t} category={cat} variant={editingVariant}
           onSave={p.onEditVariant} onDelete={p.onDeleteVariant}
@@ -5110,6 +5127,7 @@ function SettingsTab(p) {
   var a = React.useState(false), confirming = a[0], setConfirming = a[1];
   return (
     <div style={{ padding: "14px 14px 4px", display: "flex", flexDirection: "column", gap: 18 }}>
+      {p.stockExtras ? <div>{p.stockExtras}</div> : null}
       {role === "admin" && rbIsSuper() && p.superData ? (
         <button onClick={function () { window.dispatchEvent(new Event("rb-open-trash")); setTimeout(function () { var el = document.getElementById("rb-trash"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); }} style={{ width: "100%", padding: "13px", borderRadius: 10, border: "none", background: "#B0262B", color: "#fff", fontSize: 14, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
           <Ico name="trash" size={16} color="#fff" /> Recycle Bin ({(p.superData.trash || []).length}) - Wapas layein / Reback
@@ -6263,7 +6281,7 @@ function RbStockLedger(p) {
   var inRun = 0, inLines = ins.map(function (x) { inRun += Number(x.a) || 0; return { r: x, run: inRun }; });
   var outRun = 0, outLines = outs.map(function (x) { outRun += Number(x.b) || 0; return { r: x, run: outRun }; });
   var closing = opening + inRun - outRun;
-  var catName = t(p.cat);
+  var catName = p.catName || t(p.cat), unit = p.unit || "nagg", noSize = !!p.noSize, noBill = !!p.noBill;
   var dated = !r.from && !r.to ? "Shuru se ab tak" : (r.from ? rbDate(r.from) : "Shuru") + " - " + rbDate(r.to && r.to < rbToday() ? r.to : rbToday());
   function printIt() {
     var el = document.getElementById(idRef.current); if (!el) return;
@@ -6305,21 +6323,21 @@ function RbStockLedger(p) {
           <div style={{ textAlign: "center", fontSize: 15, fontWeight: 700, color: "#1F3F8A", margin: "4px 0" }}>{catName} Stock - Aaya / Gaya ka hisab</div>
           <div style={{ textAlign: "center", fontSize: 11.5, color: "#333", marginBottom: 8 }}>{dated}</div>
 
-          <div style={{ fontSize: 14, fontWeight: 700, color: "#1E7A3C", margin: "6px 0 4px" }}>Aaya (bana, purana stock, wapas aaya)</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: "#1E7A3C", margin: "6px 0 4px" }}>{p.headA || "Aaya (bana, purana stock, wapas aaya)"}</div>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead><tr>
               <th style={head}>Date</th>
-              <th style={head}>Size</th>
+              {noSize ? null : <th style={head}>Size</th>}
               <th style={head}>Tafseel</th>
               <th style={Object.assign({}, head, { color: "#1E7A3C" })}>Aaya</th>
               <th style={head}>Kul</th>
             </tr></thead>
             <tbody>
-              {inLines.length === 0 ? <tr><td colSpan={5} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Kuch nahi aaya</td></tr> : inLines.map(function (l, i) {
+              {inLines.length === 0 ? <tr><td colSpan={noSize ? 4 : 5} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Kuch nahi aaya</td></tr> : inLines.map(function (l, i) {
                 return (
                   <tr key={i}>
                     <td style={cell}>{rbDate(l.r.date)}</td>
-                    <td style={Object.assign({}, cell, { fontWeight: 700 })}>{szOf(l.r)}</td>
+                    {noSize ? null : <td style={Object.assign({}, cell, { fontWeight: 700 })}>{szOf(l.r)}</td>}
                     <td style={wrap}>{txtOf(l.r)}</td>
                     <td style={Object.assign({}, num, { color: "#1E7A3C", fontWeight: 700 })}>{l.r.a}</td>
                     <td style={num}>{l.run}</td>
@@ -6327,31 +6345,31 @@ function RbStockLedger(p) {
                 );
               })}
               <tr>
-                <td colSpan={3} style={Object.assign({}, totC, { textAlign: "right" })}>Kul aaya ({inLines.length})</td>
+                <td colSpan={noSize ? 2 : 3} style={Object.assign({}, totC, { textAlign: "right" })}>Kul aaya ({inLines.length})</td>
                 <td style={Object.assign({}, totC, { color: "#1E7A3C" })}>{inRun}</td>
                 <td style={totC}></td>
               </tr>
             </tbody>
           </table>
 
-          <div style={{ fontSize: 14, fontWeight: 700, color: "#B0262B", margin: "12px 0 4px" }}>Gaya (gate pass, wastage)</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: "#B0262B", margin: "12px 0 4px" }}>{p.headB || "Gaya (gate pass, wastage)"}</div>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead><tr>
               <th style={head}>Date</th>
-              <th style={head}>Bill No</th>
-              <th style={head}>Size</th>
+              {noBill ? null : <th style={head}>Bill No</th>}
+              {noSize ? null : <th style={head}>Size</th>}
               <th style={head}>Naam / Tafseel</th>
               <th style={Object.assign({}, head, { color: "#B0262B" })}>Gaya</th>
               <th style={head}>Kul</th>
             </tr></thead>
             <tbody>
-              {outLines.length === 0 ? <tr><td colSpan={6} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Kuch nahi gaya</td></tr> : outLines.map(function (l, i) {
+              {outLines.length === 0 ? <tr><td colSpan={6 - (noBill ? 1 : 0) - (noSize ? 1 : 0)} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Kuch nahi gaya</td></tr> : outLines.map(function (l, i) {
                 var hasBill = l.r.serial !== undefined && l.r.serial !== "";
                 return (
                   <tr key={i}>
                     <td style={cell}>{rbDate(l.r.date)}</td>
-                    <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{hasBill ? l.r.serial : "-"}</td>
-                    <td style={Object.assign({}, cell, { fontWeight: 700 })}>{szOf(l.r)}</td>
+                    {noBill ? null : <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{hasBill ? l.r.serial : "-"}</td>}
+                    {noSize ? null : <td style={Object.assign({}, cell, { fontWeight: 700 })}>{szOf(l.r)}</td>}
                     <td style={wrap}>{hasBill ? (l.r.cust || "-") : txtOf(l.r)}</td>
                     <td style={Object.assign({}, num, { color: "#B0262B", fontWeight: 700 })}>{l.r.b}</td>
                     <td style={num}>{l.run}</td>
@@ -6359,7 +6377,7 @@ function RbStockLedger(p) {
                 );
               })}
               <tr>
-                <td colSpan={4} style={Object.assign({}, totC, { textAlign: "right" })}>Kul gaya ({outLines.length})</td>
+                <td colSpan={4 - (noBill ? 1 : 0) - (noSize ? 1 : 0)} style={Object.assign({}, totC, { textAlign: "right" })}>Kul gaya ({outLines.length})</td>
                 <td style={Object.assign({}, totC, { color: "#B0262B" })}>{outRun}</td>
                 <td style={totC}></td>
               </tr>
@@ -6368,10 +6386,10 @@ function RbStockLedger(p) {
 
           <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 12 }}>
             <tbody>
-              <tr><td style={sumL}>Pichla stock (Opening)</td><td style={Object.assign({}, sumR, { color: rbSignClr(opening) })}>{opening} nagg</td></tr>
-              <tr><td style={sumL}>Aaya (kul)</td><td style={Object.assign({}, sumR, { color: "#1E7A3C" })}>{inRun} nagg</td></tr>
-              <tr><td style={sumL}>Gaya (kul)</td><td style={Object.assign({}, sumR, { color: "#B0262B" })}>{outRun} nagg</td></tr>
-              <tr><td style={Object.assign({}, sumL, { fontSize: 13, background: "#F6F1E1" })}>Maujood stock (Closing)</td><td style={Object.assign({}, sumR, { fontSize: 13, background: "#F6F1E1", color: rbSignClr(closing) })}>{closing} nagg</td></tr>
+              <tr><td style={sumL}>Pichla stock (Opening)</td><td style={Object.assign({}, sumR, { color: rbSignClr(opening) })}>{opening} {unit}</td></tr>
+              <tr><td style={sumL}>Aaya (kul)</td><td style={Object.assign({}, sumR, { color: "#1E7A3C" })}>{inRun} {unit}</td></tr>
+              <tr><td style={sumL}>Gaya (kul)</td><td style={Object.assign({}, sumR, { color: "#B0262B" })}>{outRun} {unit}</td></tr>
+              <tr><td style={Object.assign({}, sumL, { fontSize: 13, background: "#F6F1E1" })}>Maujood stock (Closing)</td><td style={Object.assign({}, sumR, { fontSize: 13, background: "#F6F1E1", color: rbSignClr(closing) })}>{closing} {unit}</td></tr>
             </tbody>
           </table>
           <div style={{ fontSize: 10, color: "#555", marginTop: 6 }}>Pichla stock + Aaya - Gaya = Maujood stock.</div>
