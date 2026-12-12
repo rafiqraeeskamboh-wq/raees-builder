@@ -2983,7 +2983,7 @@ function StockTab(p) {
               </RbStCard>
             );
           })()}
-          {p.cementLedgerRows ? <RbLedgerButton onClick={function () { setStockLedger("cement"); }} label="Cement - Aaya / Gaya ka hisab" /> : null}
+          {p.cementLedgerRows ? <RbLedgerButton onClick={function () { setStockLedger("cement"); }} label="Cement - Aaya / Laagat ka hisab" /> : null}
         </React.Fragment>
       ) : (
       <React.Fragment>
@@ -6423,7 +6423,7 @@ function RbStockLedger(p) {
         <div id={idRef.current} data-shot="1" style={{ background: "#fff", borderRadius: 6, padding: "10px 4px", overflowX: "auto", fontFamily: "Arial, Helvetica, sans-serif" }}>
           <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, color: "#B0262B" }}>{t("appName")} - {rbStoreName()}</div>
           <RbTagline color="#9A6A12" size={12} />
-          <div style={{ textAlign: "center", fontSize: 15, fontWeight: 700, color: "#1F3F8A", margin: "4px 0" }}>{catName} Stock - Aaya / Gaya ka hisab</div>
+          <div style={{ textAlign: "center", fontSize: 15, fontWeight: 700, color: "#1F3F8A", margin: "4px 0" }}>{catName} Stock - Aaya / {p.labelB || "Gaya"} ka hisab</div>
           <div style={{ textAlign: "center", fontSize: 11.5, color: "#333", marginBottom: 8 }}>{dated}</div>
 
           <div style={{ fontSize: 14, fontWeight: 700, color: "#1E7A3C", margin: "6px 0 4px" }}>{p.headA || "Aaya (bana, purana stock, wapas aaya)"}</div>
