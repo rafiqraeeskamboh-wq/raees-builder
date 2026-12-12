@@ -6270,10 +6270,10 @@ function RbStockLedger(p) {
   function dShift(d, n) { var x = new Date(d + "T00:00:00"); x.setDate(x.getDate() + n); return isoOf(x); }
   var r = mode === "week" ? { from: dShift(weekEnd, -6), to: weekEnd } : resolveRange(range);
   var all = p.rowsFor(p.cat, null) || [];
-  var opening = 0, ins = [], outs = [];
+  var opening = 0, ins = [], outs = [], befores = [];
   all.forEach(function (x) {
     var d = String(x.date || ""), aa = Number(x.a) || 0, bb = Number(x.b) || 0;
-    if (r.from && d < r.from) { opening += aa - bb; return; }
+    if (r.from && d < r.from) { opening += aa - bb; befores.push(x); return; }
     if (r.to && d > r.to) return;
     if (aa) ins.push(x);
     if (bb) outs.push(x);
@@ -6315,6 +6315,50 @@ function RbStockLedger(p) {
       if (bm !== bn) return bm - bn;
       return (parseFloat(n) || 0) - (parseFloat(m) || 0) || String(m).localeCompare(String(n));
     });
+  }
+  /* aakhir mein Maujood: har size ka Pichla + Aaya - Gaya = Maujood */
+  function maujoodList() {
+    var m = {};
+    function R(k) { return m[k] = m[k] || { op: 0, a: 0, b: 0 }; }
+    befores.forEach(function (x) { R(rowKey(x)).op += (Number(x.a) || 0) - (Number(x.b) || 0); });
+    ins.forEach(function (x) { R(rowKey(x)).a += Number(x.a) || 0; });
+    outs.forEach(function (x) { R(rowKey(x)).b += Number(x.b) || 0; });
+    var keys = sortKeys(Object.keys(m)).filter(function (k) { var o = m[k]; return o.op || o.a || o.b; });
+    var T = { op: 0, a: 0, b: 0 }; keys.forEach(function (k) { T.op += m[k].op; T.a += m[k].a; T.b += m[k].b; });
+    var c = Object.assign({}, num, { textAlign: "center" });
+    function mj(o) { return o.op + o.a - o.b; }
+    return (
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead><tr>
+          <th style={Object.assign({}, head, { textAlign: "left" })}>{noSize ? "" : "Size"}</th>
+          <th style={head}>Pichla</th>
+          <th style={Object.assign({}, head, { color: "#1E7A3C" })}>Aaya</th>
+          <th style={Object.assign({}, head, { color: "#B0262B" })}>Gaya</th>
+          <th style={Object.assign({}, head, { color: "#1F3F8A" })}>Maujood</th>
+        </tr></thead>
+        <tbody>
+          {keys.length === 0 ? <tr><td colSpan={5} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Kuch maujood nahi</td></tr> : keys.map(function (k) {
+            var o = m[k], v = mj(o);
+            return (
+              <tr key={k}>
+                <td style={Object.assign({}, cell, { fontWeight: 700 })}>{k}</td>
+                <td style={c}>{o.op || ""}</td>
+                <td style={Object.assign({}, c, { color: "#1E7A3C", fontWeight: o.a ? 700 : 400 })}>{o.a || ""}</td>
+                <td style={Object.assign({}, c, { color: "#B0262B", fontWeight: o.b ? 700 : 400 })}>{o.b || ""}</td>
+                <td style={Object.assign({}, c, { fontWeight: 800, color: v < 0 ? "#C0262D" : "#1F3F8A" })}>{v}</td>
+              </tr>
+            );
+          })}
+          <tr>
+            <td style={Object.assign({}, totC, { textAlign: "left" })}>Kul</td>
+            <td style={Object.assign({}, totC, { textAlign: "center" })}>{T.op}</td>
+            <td style={Object.assign({}, totC, { textAlign: "center", color: "#1E7A3C" })}>{T.a}</td>
+            <td style={Object.assign({}, totC, { textAlign: "center", color: "#B0262B" })}>{T.b}</td>
+            <td style={Object.assign({}, totC, { textAlign: "center", color: mj(T) < 0 ? "#C0262D" : "#1F3F8A", fontSize: 11.5 })}>{mj(T)}</td>
+          </tr>
+        </tbody>
+      </table>
+    );
   }
   /* Size (baayen) x Date (upar) - har khane mein us din ka maal */
   function pivot(lines, field, color, sub) {
@@ -6386,6 +6430,9 @@ function RbStockLedger(p) {
 
           <div style={{ fontSize: 14, fontWeight: 700, color: "#B0262B", margin: "12px 0 4px" }}>{p.headB || "Gaya (gate pass, wastage)"}</div>
           <div style={{ overflowX: "auto" }}>{pivot(outs, "b", "#B0262B", "Gaya")}</div>
+
+          <div style={{ fontSize: 14, fontWeight: 700, color: "#1F3F8A", margin: "12px 0 4px" }}>Maujood ({rbDate(r.to && r.to < rbToday() ? r.to : rbToday())} tak)</div>
+          {maujoodList()}
 
           <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 12 }}>
             <tbody>
