@@ -3087,7 +3087,7 @@ function StockTab(p) {
         <button onClick={function () { if (cat === "cement") { if (p.onSaveMaterialOpening) setMatOpenOpen(true); } else setOpenStockOpen(true); }} style={{ width: "100%", marginBottom: 10, padding: "11px", borderRadius: 14, border: "1.5px dashed " + TC.amber, background: "rgba(184,121,30,0.08)", color: TC.amber, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Opening stock (purana stock) darj karein - {cat === "cement" ? "Cement" : t(cat)} - Super Admin</button>
       ) : null}
       {openStockOpen ? <RbOpeningStockModal t={t} variantsFor={variantsFor} startCat={cat === "cement" ? "garden" : cat} onClose={function () { setOpenStockOpen(false); }} onSave={function (rows, d) { p.onAddOpeningStock(rows, d); rbDraftClear("openingstock"); setOpenStockOpen(false); }} /> : null}
-      {matOpenOpen && p.onSaveMaterialOpening ? <RbMaterialOpeningModal t={t} materials={p.materials || []} value={p.materialOpening || {}} onClose={function () { setMatOpenOpen(false); }} onSave={function (m, d) { p.onSaveMaterialOpening(m, d); setMatOpenOpen(false); }} /> : null}
+      {matOpenOpen && p.onSaveMaterialOpening ? <RbMaterialOpeningModal only={cat === "cement" ? "cement" : null} t={t} materials={p.materials || []} value={p.materialOpening || {}} onClose={function () { setMatOpenOpen(false); }} onSave={function (m, d) { p.onSaveMaterialOpening(m, d); setMatOpenOpen(false); }} /> : null}
       {/* sirf list - seedhi khuli (Aaya, Gaya, Maujood); har size ke saath History */}
       {cat === "cement" ? (
         p.cementLedgerRows ? <RbStockLedger key="cement" inline={true} t={t} cat="cement" catName="Cement" unit="bori" sizeHead="" subA="Aaya" subB="Laagat" oneRowMaujood={true} noGayaDetail={true} labelA="Aaya" labelB="Laagat" headA="Aaya (supplier se kharid, purana stock)" headB="Laagat (har din slab par kitni, garder par kitni cement lagi)" rowsFor={function () { return p.cementLedgerRows(); }} /> : null
@@ -6205,7 +6205,7 @@ function RbMaterialOpeningModal(p) {
   return (
     <ModalShell onClose={p.onClose} title="Maal ka purana stock">
       <div style={{ fontSize: 11, color: "#A39C8A", marginBottom: 10 }}>App shuru karte waqt jo maal (cement ki bori waghera) pehle se maujood hai wo likhein. Ye kisi supplier ke khate mein nahi jata, sirf stock mein judta hai. Dobara khol kar badal bhi sakte hain.</div>
-      {(p.materials || []).map(function (m) {
+      {(function () { var l = (p.materials || []).slice(); if (!l.some(function (m) { return m.id === "cement"; })) l.unshift({ id: "cement", name: "Cement", unit: "Bori" }); if (p.only) l = l.filter(function (m) { return m.id === p.only; }); return l; })().map(function (m) {
         return (
           <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 2px", borderBottom: "1px dashed #3A362C" }}>
             <div style={{ flex: 1 }}><div style={{ fontSize: 14, fontWeight: 700, color: TC.cream }}>{m.name}</div><div style={{ fontSize: 10.5, color: "#A39C8A" }}>{m.unit}</div></div>
