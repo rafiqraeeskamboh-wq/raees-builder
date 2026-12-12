@@ -6298,6 +6298,64 @@ function RbStockLedger(p) {
   var wrap = Object.assign({}, cell, { whiteSpace: "normal", wordBreak: "break-word" });
   function txtOf(x) { return x.txt || x.detail || ""; }
   function szOf(x) { var z = String(x.sz || ""); return z.toLowerCase().indexOf(String(catName).toLowerCase() + " ") === 0 ? z.slice(String(catName).length + 1) : z; }
+  /* din ki list: hafta / 31 din tak har din ka khana; is se lamba waqt ho to sirf woh din jin mein kuch hua */
+  var dayCols = (function () {
+    var last = r.to && r.to < rbToday() ? r.to : rbToday();
+    if (r.from && last >= r.from) {
+      var n = Math.round((new Date(last + "T00:00:00") - new Date(r.from + "T00:00:00")) / 86400000) + 1;
+      if (n <= 31) { var out = []; for (var i = 0; i < n; i++) out.push(dShift(r.from, i)); return out; }
+    }
+    var seen = {}; ins.concat(outs).forEach(function (x) { seen[String(x.date || "").slice(0, 10)] = 1; });
+    return Object.keys(seen).filter(function (d) { return d; }).sort();
+  })();
+  function rowKey(x) { return noSize ? catName : (szOf(x) || "-"); }
+  function sortKeys(keys) {
+    return keys.sort(function (m, n) {
+      var bm = /bacha/i.test(m) ? 1 : 0, bn = /bacha/i.test(n) ? 1 : 0;
+      if (bm !== bn) return bm - bn;
+      return (parseFloat(n) || 0) - (parseFloat(m) || 0) || String(m).localeCompare(String(n));
+    });
+  }
+  /* Size (baayen) x Date (upar) - har khane mein us din ka maal */
+  function pivot(lines, field, color, sub) {
+    var grid = {}, rowT = {}, colT = {}, all = 0;
+    lines.forEach(function (x) {
+      var k = rowKey(x), d = String(x.date || "").slice(0, 10), q = Number(x[field]) || 0;
+      grid[k] = grid[k] || {}; grid[k][d] = (grid[k][d] || 0) + q;
+      rowT[k] = (rowT[k] || 0) + q; colT[d] = (colT[d] || 0) + q; all += q;
+    });
+    var keys = sortKeys(Object.keys(grid));
+    var sizeHead = Object.assign({}, head, { textAlign: "left", position: "sticky", left: 0, zIndex: 1 });
+    var sizeCell = Object.assign({}, cell, { fontWeight: 700, background: "#fff", position: "sticky", left: 0 });
+    return (
+      <table style={{ borderCollapse: "collapse", minWidth: "100%" }}>
+        <thead>
+          <tr>
+            <th rowSpan={2} style={sizeHead}>{noSize ? "" : "Size"}</th>
+            {dayCols.map(function (d) { return <th key={d} style={head}>{d.slice(8, 10) + "/" + d.slice(5, 7)}</th>; })}
+            <th rowSpan={2} style={Object.assign({}, head, { color: color })}>Kul</th>
+          </tr>
+          <tr>{dayCols.map(function (d) { return <th key={d} style={Object.assign({}, head, { fontWeight: 600, color: color })}>{sub}</th>; })}</tr>
+        </thead>
+        <tbody>
+          {keys.length === 0 ? <tr><td colSpan={dayCols.length + 2} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Is waqt mein kuch nahi</td></tr> : keys.map(function (k) {
+            return (
+              <tr key={k}>
+                <td style={sizeCell}>{k}</td>
+                {dayCols.map(function (d) { var v = grid[k][d]; return <td key={d} style={Object.assign({}, num, { textAlign: "center", color: v ? color : "#bbb", fontWeight: v ? 700 : 400 })}>{v || ""}</td>; })}
+                <td style={Object.assign({}, totC, { textAlign: "center", color: color })}>{rowT[k]}</td>
+              </tr>
+            );
+          })}
+          <tr>
+            <td style={Object.assign({}, totC, { textAlign: "left", position: "sticky", left: 0 })}>Kul</td>
+            {dayCols.map(function (d) { return <td key={d} style={Object.assign({}, totC, { textAlign: "center" })}>{colT[d] || ""}</td>; })}
+            <td style={Object.assign({}, totC, { textAlign: "center", color: color, fontSize: 11.5 })}>{all}</td>
+          </tr>
+        </tbody>
+      </table>
+    );
+  }
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)", zIndex: 9500, overflowY: "auto" }}>
       <div style={{ maxWidth: 560, margin: "0 auto", minHeight: "100vh", padding: "12px 6px", background: TC.appBg }}>
@@ -6324,65 +6382,10 @@ function RbStockLedger(p) {
           <div style={{ textAlign: "center", fontSize: 11.5, color: "#333", marginBottom: 8 }}>{dated}</div>
 
           <div style={{ fontSize: 14, fontWeight: 700, color: "#1E7A3C", margin: "6px 0 4px" }}>{p.headA || "Aaya (bana, purana stock, wapas aaya)"}</div>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr>
-              <th style={head}>Date</th>
-              {noSize ? null : <th style={head}>Size</th>}
-              <th style={head}>Tafseel</th>
-              <th style={Object.assign({}, head, { color: "#1E7A3C" })}>Aaya</th>
-              <th style={head}>Kul</th>
-            </tr></thead>
-            <tbody>
-              {inLines.length === 0 ? <tr><td colSpan={noSize ? 4 : 5} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Kuch nahi aaya</td></tr> : inLines.map(function (l, i) {
-                return (
-                  <tr key={i}>
-                    <td style={cell}>{rbDate(l.r.date)}</td>
-                    {noSize ? null : <td style={Object.assign({}, cell, { fontWeight: 700 })}>{szOf(l.r)}</td>}
-                    <td style={wrap}>{txtOf(l.r)}</td>
-                    <td style={Object.assign({}, num, { color: "#1E7A3C", fontWeight: 700 })}>{l.r.a}</td>
-                    <td style={num}>{l.run}</td>
-                  </tr>
-                );
-              })}
-              <tr>
-                <td colSpan={noSize ? 2 : 3} style={Object.assign({}, totC, { textAlign: "right" })}>Kul aaya ({inLines.length})</td>
-                <td style={Object.assign({}, totC, { color: "#1E7A3C" })}>{inRun}</td>
-                <td style={totC}></td>
-              </tr>
-            </tbody>
-          </table>
+          <div style={{ overflowX: "auto" }}>{pivot(ins, "a", "#1E7A3C", noSize ? "Aaya" : "Bana")}</div>
 
           <div style={{ fontSize: 14, fontWeight: 700, color: "#B0262B", margin: "12px 0 4px" }}>{p.headB || "Gaya (gate pass, wastage)"}</div>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr>
-              <th style={head}>Date</th>
-              {noBill ? null : <th style={head}>Bill No</th>}
-              {noSize ? null : <th style={head}>Size</th>}
-              <th style={head}>Naam / Tafseel</th>
-              <th style={Object.assign({}, head, { color: "#B0262B" })}>Gaya</th>
-              <th style={head}>Kul</th>
-            </tr></thead>
-            <tbody>
-              {outLines.length === 0 ? <tr><td colSpan={6 - (noBill ? 1 : 0) - (noSize ? 1 : 0)} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Kuch nahi gaya</td></tr> : outLines.map(function (l, i) {
-                var hasBill = l.r.serial !== undefined && l.r.serial !== "";
-                return (
-                  <tr key={i}>
-                    <td style={cell}>{rbDate(l.r.date)}</td>
-                    {noBill ? null : <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{hasBill ? l.r.serial : "-"}</td>}
-                    {noSize ? null : <td style={Object.assign({}, cell, { fontWeight: 700 })}>{szOf(l.r)}</td>}
-                    <td style={wrap}>{hasBill ? (l.r.cust || "-") : txtOf(l.r)}</td>
-                    <td style={Object.assign({}, num, { color: "#B0262B", fontWeight: 700 })}>{l.r.b}</td>
-                    <td style={num}>{l.run}</td>
-                  </tr>
-                );
-              })}
-              <tr>
-                <td colSpan={4 - (noBill ? 1 : 0) - (noSize ? 1 : 0)} style={Object.assign({}, totC, { textAlign: "right" })}>Kul gaya ({outLines.length})</td>
-                <td style={Object.assign({}, totC, { color: "#B0262B" })}>{outRun}</td>
-                <td style={totC}></td>
-              </tr>
-            </tbody>
-          </table>
+          <div style={{ overflowX: "auto" }}>{pivot(outs, "b", "#B0262B", "Gaya")}</div>
 
           <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 12 }}>
             <tbody>
