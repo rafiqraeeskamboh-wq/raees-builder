@@ -6316,6 +6316,16 @@ function RbStockLedger(p) {
       return (parseFloat(n) || 0) - (parseFloat(m) || 0) || String(m).localeCompare(String(n));
     });
   }
+  /* poori size list tarteeb se (jo khali ho us par laal 0) */
+  function labOf(v) { return szOf({ sz: variantLabel(t, p.cat, v) }); }
+  function orderedKeys(dataKeys) {
+    if (noSize || p.oneRowMaujood || !Array.isArray(p.variants) || !p.variants.length) return sortKeys(dataKeys);
+    var list = [], seen = {};
+    p.variants.forEach(function (v) { var k = labOf(v); if (!seen[k]) { seen[k] = 1; list.push(k); } });
+    return list.concat(sortKeys(dataKeys.filter(function (k) { return !seen[k]; })));
+  }
+  var RED0 = <span style={{ color: "#C0262D", fontWeight: 700 }}>0</span>;
+  function z(v) { return v ? v : RED0; }
   /* aakhir mein Maujood: har size ka Pichla + Aaya - Gaya = Maujood */
   function maujoodList() {
     var m = {};
@@ -6324,7 +6334,8 @@ function RbStockLedger(p) {
     befores.forEach(function (x) { R(mk(x)).op += (Number(x.a) || 0) - (Number(x.b) || 0); });
     ins.forEach(function (x) { R(mk(x)).a += Number(x.a) || 0; });
     outs.forEach(function (x) { R(mk(x)).b += Number(x.b) || 0; });
-    var keys = sortKeys(Object.keys(m)).filter(function (k) { var o = m[k]; return o.op || o.a || o.b; });
+    var keys = p.oneRowMaujood ? sortKeys(Object.keys(m)).filter(function (k) { var o = m[k]; return o.op || o.a || o.b; }) : orderedKeys(Object.keys(m));
+    keys.forEach(function (k) { R(k); });
     var T = { op: 0, a: 0, b: 0 }; keys.forEach(function (k) { T.op += m[k].op; T.a += m[k].a; T.b += m[k].b; });
     var c = Object.assign({}, num, { textAlign: "center" });
     function mj(o) { return o.op + o.a - o.b; }
@@ -6343,10 +6354,10 @@ function RbStockLedger(p) {
             return (
               <tr key={k}>
                 <td style={Object.assign({}, cell, { fontWeight: 700 })}>{k}</td>
-                <td style={c}>{o.op || ""}</td>
-                <td style={Object.assign({}, c, { color: "#1E7A3C", fontWeight: o.a ? 700 : 400 })}>{o.a || ""}</td>
-                <td style={Object.assign({}, c, { color: "#B0262B", fontWeight: o.b ? 700 : 400 })}>{o.b || ""}</td>
-                <td style={Object.assign({}, c, { fontWeight: 800, color: v < 0 ? "#C0262D" : "#1F3F8A" })}>{v}</td>
+                <td style={c}>{z(o.op)}</td>
+                <td style={Object.assign({}, c, { color: "#1E7A3C", fontWeight: o.a ? 700 : 400 })}>{z(o.a)}</td>
+                <td style={Object.assign({}, c, { color: "#B0262B", fontWeight: o.b ? 700 : 400 })}>{z(o.b)}</td>
+                <td style={Object.assign({}, c, { fontWeight: 800, color: v <= 0 ? "#C0262D" : "#1F3F8A" })}>{v}</td>
               </tr>
             );
           })}
@@ -6369,7 +6380,7 @@ function RbStockLedger(p) {
       grid[k] = grid[k] || {}; grid[k][d] = (grid[k][d] || 0) + q;
       rowT[k] = (rowT[k] || 0) + q; colT[d] = (colT[d] || 0) + q; all += q;
     });
-    var keys = sortKeys(Object.keys(grid));
+    var keys = orderedKeys(Object.keys(grid));
     var sizeHead = Object.assign({}, head, { textAlign: "left", position: "sticky", left: 0, zIndex: 1 });
     var sizeCell = Object.assign({}, cell, { fontWeight: 700, background: "#fff", position: "sticky", left: 0 });
     return (
@@ -6387,14 +6398,14 @@ function RbStockLedger(p) {
             return (
               <tr key={k}>
                 <td style={sizeCell}>{k}</td>
-                {dayCols.map(function (d) { var v = grid[k][d]; return <td key={d} style={Object.assign({}, num, { textAlign: "center", color: v ? color : "#bbb", fontWeight: v ? 700 : 400 })}>{v || ""}</td>; })}
-                <td style={Object.assign({}, totC, { textAlign: "center", color: color })}>{rowT[k]}</td>
+                {dayCols.map(function (d) { var v = (grid[k] || {})[d]; return <td key={d} style={Object.assign({}, num, { textAlign: "center", color: v ? color : "#C0262D", fontWeight: 700 })}>{z(v)}</td>; })}
+                <td style={Object.assign({}, totC, { textAlign: "center", color: color })}>{z(rowT[k])}</td>
               </tr>
             );
           })}
           <tr>
             <td style={Object.assign({}, totC, { textAlign: "left", position: "sticky", left: 0 })}>Kul</td>
-            {dayCols.map(function (d) { return <td key={d} style={Object.assign({}, totC, { textAlign: "center" })}>{colT[d] || ""}</td>; })}
+            {dayCols.map(function (d) { return <td key={d} style={Object.assign({}, totC, { textAlign: "center" })}>{z(colT[d])}</td>; })}
             <td style={Object.assign({}, totC, { textAlign: "center", color: color, fontSize: 11.5 })}>{all}</td>
           </tr>
         </tbody>
