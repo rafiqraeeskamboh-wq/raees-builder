@@ -7059,8 +7059,8 @@ function RbBillWasooliLedger(p) {
             <th style={head}>Date</th>
             <th style={Object.assign({}, head, { fontSize: 8, padding: "2px 1px", width: 1 })}>Bill</th>
             <th style={head}>Naam</th>
-            <th style={head}>Mobile</th>
             <th style={Object.assign({}, head, { color: "#B0262B" })}>Baqi</th>
+            <th style={head}>Mobile</th>
             {cols.map(function (k) { return <th key={k} style={Object.assign({}, head, { color: "#1E7A3C" })}>{k}</th>; })}
           </tr></thead>
           <tbody>
@@ -7080,7 +7080,9 @@ function RbBillWasooliLedger(p) {
                   </td>
                   <td style={Object.assign({}, c1, { textAlign: "center", fontSize: 7.5, fontWeight: 700, color: "#666", padding: "1px 1px", width: 1, whiteSpace: "normal", lineHeight: 1.1 })}>{multi ? r.list.map(function (x, i) { return <div key={i}>{x.isOpening ? "P" : x.serial}</div>; }) : (r.s.isOpening ? "-" : r.s.serial)}</td>
                   <td onClick={function () { setOpenCust(r.key); }} title="Tafseel ledger" style={Object.assign({}, c1, { whiteSpace: "normal", minWidth: 118, fontSize: 11, fontWeight: 700, color: "#1F3F8A", cursor: "pointer" })}>{r.s.customerName || "-"}{r.s.isOpening && !multi ? " (purana)" : ""}</td>
-                  <td style={Object.assign({}, c1, { textAlign: "center", padding: "0 1px" })}>
+                  <td onClick={multi ? function () { setOpenCust(r.key); } : (p.onBaqi && r.baqi > 0 ? function () { p.onBaqi(r.s); } : undefined)} title={multi ? "Tafseel ledger - yahan se har bill ki wasooli" : "Wasooli payment"} style={Object.assign({}, c1, { textAlign: "right", fontSize: 11, fontWeight: 800, color: r.baqi > 0 ? "#C0262D" : "#1E7A3C", cursor: "pointer", background: r.baqi > 0 ? "#FDECEA" : undefined })}>{rbMoney(r.baqi)}</td>
+                  <td style={Object.assign({}, c1, { textAlign: "center", padding: "1px 2px", verticalAlign: "top" })}>
+                    {mob ? <div style={{ fontSize: 9.5, fontWeight: 700, color: "#1F3F8A" }}>{mob}</div> : null}
                     <span data-supfix="1" style={{ display: "inline-flex", alignItems: "center", verticalAlign: "middle" }}>
                       <RbReminderBtns mobile={mob} msg={rbReminderMsg(r.s.customerName, r.list, r.baqi, since)} />
                       {p.onMobile ? (mob
@@ -7088,14 +7090,14 @@ function RbBillWasooliLedger(p) {
                         : <button onClick={function () { askMobile(r.s); }} style={{ padding: "0 4px", borderRadius: 4, border: "1px solid #2A4FC9", background: "#E8EEFF", color: "#2A4FC9", fontSize: 8.5, fontWeight: 700, cursor: "pointer", lineHeight: 1.4 }}>+ No</button>) : null}
                     </span>
                   </td>
-                  <td onClick={multi ? function () { setOpenCust(r.key); } : (p.onBaqi && r.baqi > 0 ? function () { p.onBaqi(r.s); } : undefined)} title={multi ? "Tafseel ledger - yahan se har bill ki wasooli" : "Wasooli payment"} style={Object.assign({}, c1, { textAlign: "right", fontSize: 11, fontWeight: 800, color: r.baqi > 0 ? "#C0262D" : "#1E7A3C", cursor: "pointer", background: r.baqi > 0 ? "#FDECEA" : undefined })}>{rbMoney(r.baqi)}</td>
                   {cols.map(function (k) { return <td key={k} style={Object.assign({}, c1, { textAlign: "right", fontSize: 9.5, color: "#1E7A3C" })}>{r.got[k] ? rbMoney(r.got[k]) : ""}</td>; })}
                 </tr>
               );
             })}
             <tr>
-              <td colSpan={4} style={Object.assign({}, totC, { textAlign: "right", fontSize: 9.5 })}>Kul ({rows.length} customer · {billCount} bill)</td>
+              <td colSpan={3} style={Object.assign({}, totC, { textAlign: "right", fontSize: 9.5 })}>Kul ({rows.length} customer · {billCount} bill)</td>
               <td style={Object.assign({}, totC, { fontSize: 11, color: tot.baqi > 0 ? "#C0262D" : "#1E7A3C" })}>{rbMoney(tot.baqi)}</td>
+              <td style={totC}></td>
               {cols.map(function (k) { return <td key={k} style={Object.assign({}, totC, { fontSize: 9.5, color: "#1E7A3C" })}>{rbMoney(tot.by[k] || 0)}</td>; })}
             </tr>
           </tbody>
