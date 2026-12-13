@@ -6801,7 +6801,7 @@ function rbSendReminder(how, mobile, msg) {
 function RbReminderBtns(p) {
   if (!p.mobile) return null;
   /* chhote khali (outline) icon - Call aur WhatsApp; SMS hata diya */
-  var ib = { display: "inline-flex", alignItems: "center", justifyContent: "center", width: 22, height: 20, padding: 0, margin: 0, border: "none", background: "transparent", cursor: "pointer", verticalAlign: "middle" };
+  var ib = { display: "inline-flex", alignItems: "center", justifyContent: "center", width: 21, height: 17, padding: 0, margin: 0, border: "none", background: "transparent", cursor: "pointer", verticalAlign: "middle" };
   return <span data-supfix="1" style={{ whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 2 }}>
     <a href={"tel:" + String(p.mobile).replace(/[^\d+]/g, "")} title="Call karein" style={ib}>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1F3F8A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
@@ -7016,7 +7016,7 @@ function RbBillWasooliLedger(p) {
   }
   var pill = function (on) { return { padding: "7px 11px", borderRadius: 16, border: "1.5px solid " + (on ? TC.amber : "#3A362C"), background: on ? TC.amber : "transparent", color: on ? TC.ink : "#D8CDA9", fontSize: 12, fontWeight: 700, cursor: "pointer" }; };
   var dIn = { padding: "8px 9px", borderRadius: 8, border: "1.5px solid #3A362C", background: TC.appBg2, color: TC.cream, fontSize: 13 };
-  var cell = { border: "1px solid #bbb", padding: bq ? "2px 3px" : "1px 3px", fontSize: bq ? 10.5 : 10, lineHeight: 1.25, color: "#222", verticalAlign: "middle", whiteSpace: "nowrap" };
+  var cell = { border: "1px solid #bbb", padding: bq ? "1px 3px" : "1px 3px", fontSize: bq ? 10.5 : 10, lineHeight: bq ? 1.15 : 1.25, color: "#222", verticalAlign: "middle", whiteSpace: "nowrap" };
   var head = Object.assign({}, cell, { background: "#EFE9D6", fontWeight: 700, whiteSpace: "normal", textAlign: "center", padding: "3px 3px", fontSize: bq ? 11 : 10 });
   var num = Object.assign({}, cell, { textAlign: "right" });
   var totC = Object.assign({}, num, { fontWeight: 700, background: "#F6F1E1" });
@@ -7068,18 +7068,18 @@ function RbBillWasooliLedger(p) {
               var multi = bq && r.list && r.list.length > 1;
               return (
                 <tr key={r.key || r.s.id}>
-                  {bq ? <td style={Object.assign({}, cell, { fontSize: 10 })}>{rbDate(r.first)}{rbSinceTxt(r.first) ? <div style={{ fontSize: 8.5, fontWeight: 700, color: "#B5530F", whiteSpace: "normal", lineHeight: 1.15 }}>{rbSinceTxt(r.first)}{rbSinceTxt(r.first) !== "Aaj" ? " ho gaye" : ""}</div> : null}</td>
+                  {bq ? <td style={Object.assign({}, cell, { fontSize: 9.5, verticalAlign: "top" })}>{rbDate(r.first)}{rbSinceTxt(r.first) ? <div style={{ fontSize: 8.5, fontWeight: 700, color: "#B5530F", whiteSpace: "nowrap", lineHeight: 1.1 }}>{rbSinceTxt(r.first)}</div> : null}</td>
                     : <td style={cell}>{rbDate(r.s.date)}</td>}
-                  {multi ? <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700, whiteSpace: "normal", maxWidth: 70 })}>{r.list.map(function (x) { return x.isOpening ? "Purana" : x.serial; }).join(", ")}</td>
-                    : <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{r.s.isOpening ? "-" : r.s.serial}</td>}
-                  {multi ? <td onClick={function () { setOpenCust(r.key); }} title="Tafseel ledger" style={Object.assign({}, cell, { whiteSpace: "normal", wordBreak: "break-word", fontSize: 11, cursor: "pointer", color: "#1F3F8A", fontWeight: 700 })}>{r.s.customerName || "-"} <span style={{ fontSize: 9, color: "#555", fontWeight: 400 }}>({r.list.length} bill)</span> <span data-supfix="1" style={{ padding: "0 4px", borderRadius: 4, border: "1px solid #9A6A12", background: "#FFF6DD", color: "#9A6A12", fontSize: 9, fontWeight: 700 }}>Tafseel</span></td>
-                    : <td onClick={bq ? function () { setOpenCust(r.key); } : undefined} title={bq ? "Tafseel ledger" : undefined} style={Object.assign({}, cell, bq ? { whiteSpace: "normal", wordBreak: "break-word", fontSize: 11, fontWeight: 700, cursor: "pointer", color: "#1F3F8A", textDecoration: "underline" } : { maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis" })}>{r.s.customerName || "-"}{r.s.isOpening ? " (purana baqi)" : ""}</td>}
+                  {multi ? <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700, whiteSpace: "normal", maxWidth: 70 }, bq ? { fontSize: 8.5, color: "#555" } : null)}>{r.list.map(function (x) { return x.isOpening ? "Purana" : x.serial; }).join(", ")}</td>
+                    : <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 }, bq ? { fontSize: 8.5, color: "#555" } : null)}>{r.s.isOpening ? "-" : r.s.serial}</td>}
+                  {multi ? <td onClick={function () { setOpenCust(r.key); }} title="Tafseel ledger" style={Object.assign({}, cell, { whiteSpace: "nowrap", fontSize: 11, cursor: "pointer", color: "#1F3F8A", fontWeight: 700 })}>{r.s.customerName || "-"} <span style={{ fontSize: 9, color: "#555", fontWeight: 400 }}>({r.list.length} bill)</span> <span data-supfix="1" style={{ padding: "0 4px", borderRadius: 4, border: "1px solid #9A6A12", background: "#FFF6DD", color: "#9A6A12", fontSize: 9, fontWeight: 700 }}>Tafseel</span></td>
+                    : <td onClick={bq ? function () { setOpenCust(r.key); } : undefined} title={bq ? "Tafseel ledger" : undefined} style={Object.assign({}, cell, bq ? { whiteSpace: "nowrap", fontSize: 11, fontWeight: 700, cursor: "pointer", color: "#1F3F8A", textDecoration: "underline" } : { maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis" })}>{r.s.customerName || "-"}{r.s.isOpening ? " (purana baqi)" : ""}</td>}
                   {bq ? <td style={Object.assign({}, cell, { color: "#1F3F8A", fontWeight: 700, fontSize: 10, textAlign: "center" })}>
                     <div>{mobOf(r.s) || "-"}</div>
-                    <div data-supfix="1" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 1, marginTop: 1 }}>
+                    <div data-supfix="1" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 1, height: 17 }}>
                       <RbReminderBtns mobile={mobOf(r.s)} msg={rbReminderMsg(r.s.customerName, r.list, r.baqi, rbSinceTxt(r.first))} />
                       {p.onMobile ? (mobOf(r.s)
-                        ? <button onClick={function () { askMobile(r.s); }} title="Number badlein" style={{ width: 20, height: 20, padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6B6455" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+                        ? <button onClick={function () { askMobile(r.s); }} title="Number badlein" style={{ width: 18, height: 17, padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6B6455" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
                         : <button onClick={function () { askMobile(r.s); }} style={{ padding: "1px 5px", borderRadius: 4, border: "1px solid #2A4FC9", background: "#E8EEFF", color: "#2A4FC9", fontSize: 9, fontWeight: 700, cursor: "pointer" }}>+ Number</button>) : null}
                     </div>
                   </td> : null}
