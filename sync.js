@@ -704,14 +704,34 @@
       });
     }
 
+    /* Version 305: naya data aaya magar banda us waqt kaam kar raha tha to pehle sirf "yahan dabayein" aata tha -
+       na dabaye (ya agla note us ko chhupa de) to phone purana data hi dikhata rehta (jaise Sajid ka 1,000).
+       ab yaad rakha jata hai, aur jab banda 15 second ruk jaye ya app dobara khole to khud taaza ho jata hai.
+       ENTRY KI HIFAZAT: save hui entry phone mein (aur pending) mehfooz rehti hai - reload se kuch nahi jata.
+       jab tak kisi khane mein adhoori likhi raqam / naam para ho (abhi save nahi hua) tab tak reload nahi hota. */
+    var needReload = false;
+    function halfTyped() {
+      var els = document.querySelectorAll("#rb-root input, #rb-root textarea");
+      for (var i = 0; i < els.length; i++) {
+        var e = els[i], tp = String(e.type || "").toLowerCase();
+        if (tp === "date" || tp === "checkbox" || tp === "radio" || tp === "hidden" || tp === "file" || tp === "button") continue;
+        if (String(e.value || "").trim() !== "") return true;
+      }
+      return false;
+    }
+    function idleNow() { return !document.querySelector("input:focus, textarea:focus, select:focus") && Date.now() - lastTouch >= 15000 && !halfTyped(); }
     function refresh() {
-      var busy = document.querySelector("input:focus, textarea:focus, select:focus");
-      if (busy || Date.now() - lastTouch < 15000) {
+      if (!idleNow()) {
+        needReload = true;
         note("Naya data aaya - yahan dabayein", function () { location.reload(); });
         return;
       }
       location.reload();
     }
+    setInterval(function () { if (needReload && idleNow()) location.reload(); }, 5000);
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible" && needReload && !document.querySelector("input:focus, textarea:focus, select:focus") && !halfTyped()) location.reload();
+    });
 
     /* internet kamzor ho aur cloud ka jawab na aaye to app phir bhi khul jaye - entry pending rahe gi */
     var shownEarly = false;
