@@ -3158,6 +3158,14 @@ function editStockEntry(id, qty, date) {
     logActivity("opening_deleted", gone.customerName + " — Rs " + rbMoney(Math.abs(Number(gone.dues) || 0)));
   }
 
+  /* Baqaya list se customer ka mobile number darj / badlein - sirf mobile, raqam ya koi aur cheez nahi badalti */
+  function setSaleMobile(saleId, mobile) {
+    var m = String(mobile || "").trim(), nm = "";
+    sales.forEach(function (s) { if (s.id === saleId) nm = (s.customerName || "") + (s.serial ? " #" + s.serial : ""); });
+    setSales(function (prev) { return prev.map(function (s) { return s.id !== saleId ? s : Object.assign({}, s, { mobile: m }); }); });
+    showToast(m ? "Mobile number save ho gaya" : "Mobile number hata diya");
+    logActivity("mobile_set", nm + " - " + (m || "number hataya"));
+  }
   function collectPayment(saleId, amount, date, discount, note) {
     if (rbSuperNoTx()) return;
     var amt = Number(amount) || 0;
@@ -3241,7 +3249,7 @@ function editStockEntry(id, qty, date) {
       personAll={{ sales: sales, advances: advances, returnLog: returnLog, expenses: expenses, suppliers: suppliers, supplierPayments: storeSupPays, labourers: labourers, labourPayments: labourPayments, transfers: transfers, cashAdjust: cashAdjust }} />
       : <EmptyState icon={<Ico name="grid" size={30} color={TC.concrete} />} text={t("accountantNoStock")} />;
   } else if (tab === "dues") {
-    body = <DuesTab personAll={{ sales: sales, advances: advances, returnLog: returnLog, expenses: expenses, suppliers: suppliers, supplierPayments: storeSupPays, labourers: labourers, labourPayments: labourPayments, transfers: transfers, cashAdjust: cashAdjust }} t={t} role={role} advances={advances} onAddAdvance={addAdvance} onReturnAdvance={returnAdvance} onApplyAdvance={applyAdvanceToBill} sales={sales} onOpen={setViewingBill} onCollect={collectPayment} onReceipt={setViewingReceipt} onAddOpening={addCustomerOpening} onDeleteOpening={deleteCustomerOpening} />;
+    body = <DuesTab personAll={{ sales: sales, advances: advances, returnLog: returnLog, expenses: expenses, suppliers: suppliers, supplierPayments: storeSupPays, labourers: labourers, labourPayments: labourPayments, transfers: transfers, cashAdjust: cashAdjust }} t={t} role={role} advances={advances} onAddAdvance={addAdvance} onReturnAdvance={returnAdvance} onApplyAdvance={applyAdvanceToBill} sales={sales} onOpen={setViewingBill} onCollect={collectPayment} onSetMobile={setSaleMobile} onReceipt={setViewingReceipt} onAddOpening={addCustomerOpening} onDeleteOpening={deleteCustomerOpening} />;
   } else if (tab === "settings") {
     body = <SettingsTab stockExtras={can("stock") ? stockTabEl("extras") : null} labourSettings={{ labourers: labourers, labourConfig: labourConfig, onSaveConfig: saveLabourConfig, onAddLabourer: addLabourer, onRename: renameLabourer, onSetKinds: setLabourerKinds }} catNames={catNames} onSaveCatNames={saveCatNames} t={t} lang={lang} role={role} nextSerial={nextSerial} onSetNextSerial={function (n) { if (Number(n) > 0) { setNextSerial(Number(n)); showToast(t("nextBillNo") + " #" + Number(n)); logActivity("serial_set", "#" + Number(n)); } }} onLang={setLang} onRole={handleRoleChange} permissions={permissions} onTogglePermission={togglePermission}
       onClear={clearAllData} superData={{ colls: RB_COLLS, trash: trash, onSave: superSaveRecord, onDelete: superDeleteRecord, onRestore: superRestore, onForget: superForget }} activityLog={activityLog} security={security} onSetUserPin={setUserPin} onSetAdminPin={setAdminPin} onSetSuperPin={setSuperPin} onSetPeople={setPeople} onLockDevice={lockDeviceToUser} />;

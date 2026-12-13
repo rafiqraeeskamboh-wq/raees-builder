@@ -3724,7 +3724,7 @@ function DuesTab(p) {
       ) : null}
       {/* Bill Ledger jaisi list - Baqi wale khane par dabane se Wasooli payment */}
       <div style={{ fontSize: 11, color: "#A39C8A", marginBottom: 6 }}>Baqi (laal khane) par dabayein - wasooli payment khul jaye gi</div>
-      <RbBillWasooliLedger t={t} sales={sales} all={p.personAll} baqayaOnly={true} onBaqi={function (s) { setCollectingFor(s); }} />
+      <RbBillWasooliLedger t={t} sales={sales} all={p.personAll} baqayaOnly={true} onBaqi={function (s) { setCollectingFor(s); }} onMobile={p.onSetMobile} />
       </React.Fragment>)}
       {collectingFor ? (
         <CollectPaymentModal t={t} sale={collectingFor} onClose={function () { setCollectingFor(null); }} onCollect={handleCollect} />
@@ -6784,10 +6784,19 @@ function RbBillWasooliLedger(p) {
   var mobByName = {};
   (p.sales || []).forEach(function (s) { var m = String((s && s.mobile) || "").trim(); if (m) { var ck = rbCustKey(s.customerName); if (!mobByName[ck]) mobByName[ck] = m; } });
   function mobOf(s) { return String(s.mobile || "").trim() || mobByName[rbCustKey(s.customerName)] || ""; }
+  /* naya number darj / badlein - sirf is bill ka mobile number badalta hai, raqam ya koi aur entry nahi */
+  function askMobile(s) {
+    var v = window.prompt((s.customerName || "Customer") + " ka mobile number likhein", mobOf(s));
+    if (v === null) return;
+    v = String(v).trim();
+    if (v && v.replace(/[^\d]/g, "").length < 7) { window.alert("Number theek likhein (kam az kam 7 hindse)"); return; }
+    p.onMobile(s.id, v);
+  }
   function printIt() {
     var el = document.getElementById(idRef.current); if (!el) return;
     var w = window.open("", "_blank"); if (!w) { window.print(); return; }
-    w.document.write("<html><head><title>Bill Ledger</title><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:12px;font-family:Arial,sans-serif;background:#fff'>" + el.outerHTML + "</body></html>");
+    var cl = el.cloneNode(true); Array.prototype.forEach.call(cl.querySelectorAll("[data-supfix]"), function (n) { n.parentNode.removeChild(n); });
+    w.document.write("<html><head><title>Bill Ledger</title><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:12px;font-family:Arial,sans-serif;background:#fff'>" + cl.outerHTML + "</body></html>");
     w.document.close(); w.focus(); setTimeout(function () { w.print(); }, 400);
   }
   var pill = function (on) { return { padding: "7px 11px", borderRadius: 16, border: "1.5px solid " + (on ? TC.amber : "#3A362C"), background: on ? TC.amber : "transparent", color: on ? TC.ink : "#D8CDA9", fontSize: 12, fontWeight: 700, cursor: "pointer" }; };
@@ -6845,7 +6854,10 @@ function RbBillWasooliLedger(p) {
                   <td style={cell}>{rbDate(r.s.date)}</td>
                   <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{r.s.isOpening ? "-" : r.s.serial}</td>
                   <td style={Object.assign({}, cell, { maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis" })}>{r.s.customerName || "-"}{r.s.isOpening ? " (purana baqi)" : ""}</td>
-                  {bq ? <td style={Object.assign({}, cell, { color: "#1F3F8A", fontWeight: 700 })}>{mobOf(r.s) || "-"}</td> : null}
+                  {bq ? <td style={Object.assign({}, cell, { color: "#1F3F8A", fontWeight: 700 })}>
+                    {mobOf(r.s) ? <a href={"tel:" + mobOf(r.s).replace(/[^\d+]/g, "")} title="Call karein" style={{ color: "#1F3F8A", textDecoration: "none" }}><span data-supfix="1">&#128222; </span>{mobOf(r.s)}</a> : "-"}
+                    {p.onMobile ? <button data-supfix="1" onClick={function () { askMobile(r.s); }} style={{ marginInlineStart: 4, padding: "1px 5px", borderRadius: 4, border: "1px solid #2A4FC9", background: "#E8EEFF", color: "#2A4FC9", fontSize: 9.5, fontWeight: 700, cursor: "pointer" }}>{mobOf(r.s) ? "Badlein" : "+ Number"}</button> : null}
+                  </td> : null}
                   {bq ? null : <td style={Object.assign({}, num, { fontWeight: 700 })}>{rbMoney(r.s.totalBill)}</td>}
                   {cols.map(function (k) { return <td key={k} style={Object.assign({}, num, { color: "#1E7A3C" })}>{r.got[k] ? rbMoney(r.got[k]) : ""}</td>; })}
                   <td onClick={p.onBaqi && r.baqi > 0 ? function () { p.onBaqi(r.s); } : undefined} title={p.onBaqi && r.baqi > 0 ? "Wasooli payment" : undefined} style={Object.assign({}, num, { fontWeight: 700, color: r.baqi > 0 ? "#C0262D" : "#1E7A3C", cursor: p.onBaqi && r.baqi > 0 ? "pointer" : "default", background: p.onBaqi && r.baqi > 0 ? "#FDECEA" : undefined })}>{rbMoney(r.baqi)}</td>
