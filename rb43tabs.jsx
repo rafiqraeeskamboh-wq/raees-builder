@@ -3724,7 +3724,8 @@ function DuesTab(p) {
       ) : null}
       {/* Bill Ledger jaisi list - Baqi wale khane par dabane se Wasooli payment */}
       <div style={{ fontSize: 11, color: "#A39C8A", marginBottom: 6 }}>Baqi (laal khane) par dabayein - wasooli payment khul jaye gi</div>
-      <RbBillWasooliLedger t={t} sales={sales} all={p.personAll} baqayaOnly={true} onBaqi={function (s) { setCollectingFor(s); }} onMobile={p.onSetMobile} />
+      <RbBillWasooliLedger t={t} sales={sales} all={p.personAll} baqayaOnly={true} onBaqi={function (s) { setCollectingFor(s); }} onMobile={p.onSetMobile}
+        onDelOpening={p.role === "admin" ? p.onDeleteOpening : null} onDelBill={p.onDeleteBill || null} onDelPay={p.onDeletePay || null} />
       </React.Fragment>)}
       {collectingFor ? (
         <CollectPaymentModal t={t} sale={collectingFor} onClose={function () { setCollectingFor(null); }} onCollect={handleCollect} />
@@ -6748,13 +6749,14 @@ function RbCustBaqayaLedger(p) {
     var orig = (Number(s.totalBill) || 0) + ret + disc;
     var dues = Math.max(0, Number(s.dues) || 0);
     kul += dues;
-    rows.push({ date: s.date, detail: s.isOpening ? "Purana baqi" : tag + " (" + (s.type === "cash" ? "Cash" : "Pemaishe") + ")", a: orig, bold: true });
+    rows.push({ date: s.date, detail: s.isOpening ? "Purana baqi" : tag + " (" + (s.type === "cash" ? "Cash" : "Pemaishe") + ")", a: orig, bold: true, delBill: s });
     var paid = 0;
     pays.forEach(function (py) {
       var amt = Number(py.amount) || 0, d = Number(py.discount) || 0;
       var who = String(py.byName || "").trim();
-      if (amt > 0) { paid += amt; rows.push({ date: py.date || s.date, detail: (py.fromAdvance ? "Advance se" : "Wasooli") + " - " + tag + (who ? " (" + who + ")" : "") + (py.note && !py.fromAdvance ? " - " + py.note : ""), b: amt }); }
-      if (d > 0) rows.push({ date: py.date || s.date, detail: "Riayat (discount) - " + tag, b: d });
+      var pref = py.id ? { sale: s, pay: py } : null;
+      if (amt > 0) { paid += amt; rows.push({ date: py.date || s.date, detail: (py.fromAdvance ? "Advance se" : "Wasooli") + " - " + tag + (who ? " (" + who + ")" : "") + (py.note && !py.fromAdvance ? " - " + py.note : ""), b: amt, delPay: pref }); pref = null; }
+      if (d > 0) rows.push({ date: py.date || s.date, detail: "Riayat (discount) - " + tag, b: d, delPay: pref });
     });
     if (ret > 0) rows.push({ date: s.date, detail: "Maal wapsi - " + tag, b: ret });
     /* purane data mein farq ho to bhi aakhir ka baqi bill ke baqi ke barabar rahe */
@@ -6762,6 +6764,20 @@ function RbCustBaqayaLedger(p) {
     if (Math.abs(diff) >= 1) rows.push({ date: s.date, detail: (diff > 0 ? "Pehle ki wasooli - " : "Izafa - ") + tag, a: diff < 0 ? -diff : 0, b: diff > 0 ? diff : 0 });
   });
   rows.sort(function (m, n) { return String(m.date || "").localeCompare(String(n.date || "")); });
+  /* ghalat / double entry delete - Recycle Bin mein jati hai, wahan se wapas la sakte hain */
+  function delFn(x) {
+    if (x.delBill) {
+      var b = x.delBill;
+      if (b.isOpening) return p.onDelOpening ? function () { if (window.confirm("Purana baqi Rs " + rbMoney(Math.abs(Number(b.dues) || 0)) + " (" + (b.customerName || "") + ") delete karna hai?\nRecycle Bin se wapas la sakte hain.")) p.onDelOpening(b.id); } : null;
+      return p.onDelBill ? function () { p.onDelBill(b); } : null;
+    }
+    if (x.delPay && p.onDelPay) {
+      var pr = x.delPay, am = Number(pr.pay.amount) || 0, ds = Number(pr.pay.discount) || 0;
+      return function () { if (window.confirm((am ? "Wasooli Rs " + rbMoney(am) : "Riayat Rs " + rbMoney(ds)) + " (" + (pr.sale.isOpening ? "Purana baqi" : "Bill #" + pr.sale.serial) + ") delete karni hai?\nBill ka baqaya utna barh jaye ga. Recycle Bin se wapas la sakte hain.")) p.onDelPay(pr.sale.id, pr.pay.id, null); };
+    }
+    return null;
+  }
+  var canDel = !!(p.onDelOpening || p.onDelBill || p.onDelPay);
   var bal = 0, totA = 0, totB = 0;
   var lines = rows.map(function (x) { bal += (Number(x.a) || 0) - (Number(x.b) || 0); totA += Number(x.a) || 0; totB += Number(x.b) || 0; return { x: x, bal: bal }; });
   function printIt() {
@@ -6803,6 +6819,7 @@ function RbCustBaqayaLedger(p) {
               <th style={Object.assign({}, head, { width: "16%" })}>Bill</th>
               <th style={Object.assign({}, head, { width: "16%", color: "#1E7A3C" })}>Wasooli</th>
               <th style={Object.assign({}, head, { width: "17%", color: "#B0262B" })}>Baqi</th>
+              {canDel ? <th data-supfix="1" style={head}></th> : null}
             </tr></thead>
             <tbody>
               {lines.map(function (l, i) {
@@ -6813,6 +6830,7 @@ function RbCustBaqayaLedger(p) {
                     <td style={Object.assign({}, num, { fontWeight: 700 })}>{l.x.a ? rbMoney(l.x.a) : ""}</td>
                     <td style={Object.assign({}, num, { color: "#1E7A3C" })}>{l.x.b ? rbMoney(l.x.b) : ""}</td>
                     <td style={Object.assign({}, num, { fontWeight: 700, color: l.bal > 0 ? "#C0262D" : "#1E7A3C" })}>{(l.bal < 0 ? "-" : "") + rbMoney(Math.abs(l.bal))}</td>
+                    {canDel ? <td data-supfix="1" style={Object.assign({}, cell, { textAlign: "center" })}>{(function () { var fn = delFn(l.x); return fn ? <button onClick={fn} style={{ padding: "2px 6px", borderRadius: 4, border: "1px solid #C0262D", background: "#FDECEA", color: "#C0262D", fontSize: 9.5, fontWeight: 700, cursor: "pointer" }}>Delete</button> : null; })()}</td> : null}
                   </tr>
                 );
               })}
@@ -6821,6 +6839,7 @@ function RbCustBaqayaLedger(p) {
                 <td style={Object.assign({}, num, { fontWeight: 700, background: "#F6F1E1" })}>{rbMoney(totA)}</td>
                 <td style={Object.assign({}, num, { fontWeight: 700, background: "#F6F1E1", color: "#1E7A3C" })}>{rbMoney(totB)}</td>
                 <td style={Object.assign({}, num, { fontWeight: 800, background: "#F6F1E1", color: "#C0262D" })}>{rbMoney(kul)}</td>
+                {canDel ? <td data-supfix="1" style={Object.assign({}, cell, { background: "#F6F1E1" })}></td> : null}
               </tr>
             </tbody>
           </table>
@@ -6945,7 +6964,7 @@ function RbBillWasooliLedger(p) {
           {cols.filter(function (k) { return k !== "Advance"; }).map(function (k) { return <button key={k} onClick={function () { setOpenWho(k); }} style={{ flex: "1 1 45%", padding: "9px 8px", borderRadius: 8, border: "none", background: TC.success, color: TC.cream, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>{k} ka hisab (aaya / gaya)</button>; })}
         </div>
       ) : null}
-      {openCust ? (function () { var g = null; rows.forEach(function (r) { if (r.key === openCust) g = r; }); return g ? <RbCustBaqayaLedger t={p.t} name={g.s.customerName} mobile={mobOf(g.s)} bills={g.list} onBaqi={p.onBaqi ? function (s) { setOpenCust(""); p.onBaqi(s); } : null} onClose={function () { setOpenCust(""); }} /> : null; })() : null}
+      {openCust ? (function () { var g = null; rows.forEach(function (r) { if (r.key === openCust) g = r; }); return g ? <RbCustBaqayaLedger t={p.t} name={g.s.customerName} mobile={mobOf(g.s)} bills={g.list} onDelOpening={p.onDelOpening} onDelBill={p.onDelBill} onDelPay={p.onDelPay} onBaqi={p.onBaqi ? function (s) { setOpenCust(""); p.onBaqi(s); } : null} onClose={function () { setOpenCust(""); }} /> : null; })() : null}
       {openWho ? <RbWasooliDetail t={p.t} who={openWho} list={det[openWho] || []} dated={dated} all={p.all} from={f} to={rng === "custom" ? to : (rng === "all" ? "" : rbToday())} onClose={function () { setOpenWho(null); }} /> : null}
       <div id={idRef.current} data-shot="1" style={{ background: "#fff", borderRadius: 6, padding: "10px 4px", overflowX: "auto", fontFamily: "Arial, Helvetica, sans-serif" }}>
         <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, color: "#B0262B" }}>{p.t ? p.t("appName") : "Raees Builders"} - {rbStoreName()}</div>
@@ -6971,7 +6990,7 @@ function RbBillWasooliLedger(p) {
                   {multi ? <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700, whiteSpace: "normal", maxWidth: 70 })}>{r.list.map(function (x) { return x.isOpening ? "Purana" : x.serial; }).join(", ")}</td>
                     : <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{r.s.isOpening ? "-" : r.s.serial}</td>}
                   {multi ? <td onClick={function () { setOpenCust(r.key); }} title="Tafseel ledger" style={Object.assign({}, cell, { maxWidth: 130, whiteSpace: "normal", cursor: "pointer", color: "#1F3F8A", fontWeight: 700 })}>{r.s.customerName || "-"} <span style={{ fontSize: 9, color: "#555", fontWeight: 400 }}>({r.list.length} bill)</span> <span data-supfix="1" style={{ padding: "0 4px", borderRadius: 4, border: "1px solid #9A6A12", background: "#FFF6DD", color: "#9A6A12", fontSize: 9, fontWeight: 700 }}>Tafseel</span></td>
-                    : <td style={Object.assign({}, cell, { maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis" })}>{r.s.customerName || "-"}{r.s.isOpening ? " (purana baqi)" : ""}</td>}
+                    : <td onClick={bq ? function () { setOpenCust(r.key); } : undefined} title={bq ? "Tafseel ledger" : undefined} style={Object.assign({}, cell, { maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis" }, bq ? { cursor: "pointer", color: "#1F3F8A", textDecoration: "underline" } : null)}>{r.s.customerName || "-"}{r.s.isOpening ? " (purana baqi)" : ""}</td>}
                   {bq ? <td style={Object.assign({}, cell, { color: "#1F3F8A", fontWeight: 700 })}>
                     {mobOf(r.s) ? <a href={"tel:" + mobOf(r.s).replace(/[^\d+]/g, "")} title="Call karein" style={{ color: "#1F3F8A", textDecoration: "none" }}><span data-supfix="1">&#128222; </span>{mobOf(r.s)}</a> : "-"}
                     {p.onMobile ? <button data-supfix="1" onClick={function () { askMobile(r.s); }} style={{ marginInlineStart: 4, padding: "1px 5px", borderRadius: 4, border: "1px solid #2A4FC9", background: "#E8EEFF", color: "#2A4FC9", fontSize: 9.5, fontWeight: 700, cursor: "pointer" }}>{mobOf(r.s) ? "Badlein" : "+ Number"}</button> : null}
