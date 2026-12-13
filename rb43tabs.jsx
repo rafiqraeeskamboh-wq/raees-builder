@@ -6413,14 +6413,14 @@ function RbStockLedger(p) {
             return (
               <tr key={k}>
                 <td style={sizeCell}>{k}{field === "a" && p.onHistory && varOf[k] !== undefined ? <button data-supfix="1" title="History" onClick={function () { p.onHistory(varOf[k]); }} style={{ marginInlineStart: 4, padding: "0 4px", border: "1px solid #bbb", borderRadius: 4, background: "#EFE6CB", fontSize: 9, cursor: "pointer", lineHeight: 1.4 }}>History</button> : null}</td>
-                {dayCols.map(function (d) { var v = (grid[k] || {})[d]; return <td key={d} style={Object.assign({}, num, { textAlign: "center", color: v ? color : "#C0262D", fontWeight: 700 })}>{z(v)}</td>; })}
+                {dayCols.map(function (d) { var v = (grid[k] || {})[d]; return <td key={d} style={Object.assign({}, num, { textAlign: "center", color: field === "b" ? (v ? "#1F3F8A" : "#9DB0D8") : (v ? color : "#C0262D"), fontWeight: field === "b" && !v ? 400 : 700 })}>{z(v)}</td>; })}
                 <td style={Object.assign({}, totC, { textAlign: "center", color: color })}>{z(rowT[k])}</td>
               </tr>
             );
           })}
           <tr>
             <td style={Object.assign({}, totC, { textAlign: "left", position: "sticky", left: 0 })}>Kul</td>
-            {dayCols.map(function (d) { return <td key={d} style={Object.assign({}, totC, { textAlign: "center" })}>{z(colT[d])}</td>; })}
+            {dayCols.map(function (d) { return <td key={d} style={Object.assign({}, totC, { textAlign: "center" }, field === "b" ? { color: colT[d] ? "#1F3F8A" : "#9DB0D8" } : null)}>{z(colT[d])}</td>; })}
             <td style={Object.assign({}, totC, { textAlign: "center", color: color, fontSize: 11.5 })}>{all}</td>
           </tr>
         </tbody>
@@ -6489,7 +6489,7 @@ function RbStockLedger(p) {
           })()}
 
           <div style={{ fontSize: 14, fontWeight: 700, color: "#B0262B", margin: "12px 0 4px" }}>{p.headB || "Gaya (gate pass, wastage)"}</div>
-          <div style={{ overflowX: "auto" }}>{pivot(outs, "b", "#B0262B", p.subB || "Gaya")}</div>
+          <div style={{ overflowX: "auto" }}>{pivot(outs, "b", "#1F3F8A", p.subB || "Gaya")}</div>
           {p.noGayaDetail ? null : (function () {
             var run = 0;
             return (
@@ -6515,7 +6515,7 @@ function RbStockLedger(p) {
                           {noBill ? null : <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{hasBill ? x.serial : "-"}</td>}
                           {noSize ? null : <td style={Object.assign({}, cell, { fontWeight: 700 })}>{szOf(x)}</td>}
                           <td style={wrap}>{hasBill ? (x.cust || "-") : txtOf(x)}</td>
-                          <td style={Object.assign({}, num, { color: "#B0262B", fontWeight: 700 })}>{x.b}</td>
+                          <td style={Object.assign({}, num, { color: "#1F3F8A", fontWeight: 700 })}>{x.b}</td>
                           <td style={num}>{run}</td>
                           {sup ? <td data-supfix="1" style={Object.assign({}, cell, { textAlign: "center" })}>{fixFor(x)}</td> : null}
                         </tr>
@@ -6534,7 +6534,7 @@ function RbStockLedger(p) {
             <tbody>
               <tr><td style={sumL}>Pichla stock (Opening)</td><td style={Object.assign({}, sumR, { color: rbSignClr(opening) })}>{opening} {unit}</td></tr>
               <tr><td style={sumL}>Aaya (kul)</td><td style={Object.assign({}, sumR, { color: "#1E7A3C" })}>{inRun} {unit}</td></tr>
-              <tr><td style={sumL}>{p.labelB || "Gaya"} (kul)</td><td style={Object.assign({}, sumR, { color: "#B0262B" })}>{outRun} {unit}</td></tr>
+              <tr><td style={sumL}>{p.labelB || "Gaya"} (kul)</td><td style={Object.assign({}, sumR, { color: "#1F3F8A" })}>{outRun} {unit}</td></tr>
               <tr><td style={Object.assign({}, sumL, { fontSize: 13, background: "#F6F1E1" })}>Maujood stock (Closing)</td><td style={Object.assign({}, sumR, { fontSize: 13, background: "#F6F1E1", color: rbSignClr(closing) })}>{closing} {unit}</td></tr>
             </tbody>
           </table>
