@@ -7057,7 +7057,7 @@ function RbBillWasooliLedger(p) {
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr>
             <th style={head}>Date</th>
-            <th style={head}>Bill</th>
+            <th style={Object.assign({}, head, { fontSize: 8, padding: "2px 1px", width: 1 })}>Bill</th>
             <th style={head}>Naam</th>
             <th style={head}>Mobile</th>
             <th style={Object.assign({}, head, { color: "#B0262B" })}>Baqi</th>
@@ -7072,9 +7072,14 @@ function RbBillWasooliLedger(p) {
               var c1 = Object.assign({}, cell, { padding: "2px 2px", lineHeight: 1.1, whiteSpace: "nowrap" });
               return (
                 <tr key={r.key || r.s.id}>
-                  <td style={Object.assign({}, c1, { fontSize: 8.5 })}>{rbDate(r.first)}{since ? <span style={{ marginInlineStart: 2, fontSize: 7.5, fontWeight: 700, color: "#B5530F" }}>{since}</span> : null}</td>
-                  <td style={Object.assign({}, c1, { textAlign: "center", fontSize: 8, fontWeight: 700, color: "#555" })}>{multi ? r.list.map(function (x) { return x.isOpening ? "P" : x.serial; }).join(",") : (r.s.isOpening ? "-" : r.s.serial)}</td>
-                  <td onClick={function () { setOpenCust(r.key); }} title="Tafseel ledger" style={Object.assign({}, c1, { maxWidth: 70, overflow: "hidden", textOverflow: "ellipsis", fontSize: 11, fontWeight: 700, color: "#1F3F8A", cursor: "pointer" })}>{r.s.customerName || "-"}{r.s.isOpening && !multi ? " (purana)" : ""}</td>
+                  <td style={Object.assign({}, c1, { fontSize: 9.5, verticalAlign: "top" })}>
+                    <div style={{ display: "inline-block", verticalAlign: "top" }}>
+                      <div>{rbDate(r.first)}</div>
+                      {since ? <svg viewBox="0 0 100 18" preserveAspectRatio="none" style={{ display: "block", width: 0, minWidth: "100%", height: 9 }}><text x="0" y="14" fontSize="16" fontWeight="700" fill="#B5530F" fontFamily="Arial, Helvetica, sans-serif" textLength={since.length >= 7 ? 100 : undefined} lengthAdjust="spacingAndGlyphs">{since}</text></svg> : null}
+                    </div>
+                  </td>
+                  <td style={Object.assign({}, c1, { textAlign: "center", fontSize: 7.5, fontWeight: 700, color: "#666", padding: "1px 1px", width: 1, whiteSpace: "normal", lineHeight: 1.1 })}>{multi ? r.list.map(function (x, i) { return <div key={i}>{x.isOpening ? "P" : x.serial}</div>; }) : (r.s.isOpening ? "-" : r.s.serial)}</td>
+                  <td onClick={function () { setOpenCust(r.key); }} title="Tafseel ledger" style={Object.assign({}, c1, { whiteSpace: "normal", minWidth: 118, fontSize: 11, fontWeight: 700, color: "#1F3F8A", cursor: "pointer" })}>{r.s.customerName || "-"}{r.s.isOpening && !multi ? " (purana)" : ""}</td>
                   <td style={Object.assign({}, c1, { textAlign: "center", padding: "0 1px" })}>
                     <span data-supfix="1" style={{ display: "inline-flex", alignItems: "center", verticalAlign: "middle" }}>
                       <RbReminderBtns mobile={mob} msg={rbReminderMsg(r.s.customerName, r.list, r.baqi, since)} />
