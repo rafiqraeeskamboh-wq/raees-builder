@@ -6780,7 +6780,7 @@ function RbBillWasooliLedger(p) {
     rows.push({ s: s, got: got, baqi: baqi });
   });
   var cols = Object.keys(people).map(function (k) { return people[k]; }).sort(function (m, n) { return (m.ord - n.ord) || m.k.localeCompare(n.k); }).map(function (x) { return x.k; });
-  /* Baqaya: naam ke sath mobile number (is bill mein na ho to usi customer ke kisi aur bill se) */
+  /* Baqaya: naam ke aage Mobile ka khana (is bill mein na ho to usi customer ke kisi aur bill se) */
   var mobByName = {};
   (p.sales || []).forEach(function (s) { var m = String((s && s.mobile) || "").trim(); if (m) { var ck = rbCustKey(s.customerName); if (!mobByName[ck]) mobByName[ck] = m; } });
   function mobOf(s) { return String(s.mobile || "").trim() || mobByName[rbCustKey(s.customerName)] || ""; }
@@ -6833,17 +6833,19 @@ function RbBillWasooliLedger(p) {
             <th style={head}>Date</th>
             <th style={head}>Bill No</th>
             <th style={head}>Naam</th>
+            {bq ? <th style={head}>Mobile</th> : null}
             {bq ? null : <th style={head}>Total</th>}
             {cols.map(function (k) { return <th key={k} style={Object.assign({}, head, { color: "#1E7A3C" })}>{k}</th>; })}
             <th style={Object.assign({}, head, { color: "#B0262B" })}>Baqi</th>
           </tr></thead>
           <tbody>
-            {rows.length === 0 ? <tr><td colSpan={(bq ? 4 : 5) + cols.length} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Is waqt mein koi bill nahi</td></tr> : rows.map(function (r) {
+            {rows.length === 0 ? <tr><td colSpan={5 + cols.length} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Is waqt mein koi bill nahi</td></tr> : rows.map(function (r) {
               return (
                 <tr key={r.s.id}>
                   <td style={cell}>{rbDate(r.s.date)}</td>
                   <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{r.s.isOpening ? "-" : r.s.serial}</td>
-                  <td style={Object.assign({}, cell, { maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis" })}>{r.s.customerName || "-"}{r.s.isOpening ? " (purana baqi)" : ""}{bq && mobOf(r.s) ? <div style={{ fontSize: 9.5, color: "#1F3F8A", fontWeight: 700 }}>{mobOf(r.s)}</div> : null}</td>
+                  <td style={Object.assign({}, cell, { maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis" })}>{r.s.customerName || "-"}{r.s.isOpening ? " (purana baqi)" : ""}</td>
+                  {bq ? <td style={Object.assign({}, cell, { color: "#1F3F8A", fontWeight: 700 })}>{mobOf(r.s) || "-"}</td> : null}
                   {bq ? null : <td style={Object.assign({}, num, { fontWeight: 700 })}>{rbMoney(r.s.totalBill)}</td>}
                   {cols.map(function (k) { return <td key={k} style={Object.assign({}, num, { color: "#1E7A3C" })}>{r.got[k] ? rbMoney(r.got[k]) : ""}</td>; })}
                   <td onClick={p.onBaqi && r.baqi > 0 ? function () { p.onBaqi(r.s); } : undefined} title={p.onBaqi && r.baqi > 0 ? "Wasooli payment" : undefined} style={Object.assign({}, num, { fontWeight: 700, color: r.baqi > 0 ? "#C0262D" : "#1E7A3C", cursor: p.onBaqi && r.baqi > 0 ? "pointer" : "default", background: p.onBaqi && r.baqi > 0 ? "#FDECEA" : undefined })}>{rbMoney(r.baqi)}</td>
@@ -6851,7 +6853,7 @@ function RbBillWasooliLedger(p) {
               );
             })}
             <tr>
-              <td colSpan={3} style={Object.assign({}, totC, { textAlign: "right" })}>Kul ({rows.length} bill)</td>
+              <td colSpan={bq ? 4 : 3} style={Object.assign({}, totC, { textAlign: "right" })}>Kul ({rows.length} bill)</td>
               {bq ? null : <td style={totC}>{rbMoney(tot.bill)}</td>}
               {cols.map(function (k) { return <td key={k} style={Object.assign({}, totC, { color: "#1E7A3C" })}>{rbMoney(tot.by[k] || 0)}</td>; })}
               <td style={Object.assign({}, totC, { color: tot.baqi > 0 ? "#C0262D" : "#1E7A3C" })}>{rbMoney(tot.baqi)}</td>
