@@ -4048,10 +4048,19 @@ function rbStoreOf(st) { return st === "rangpur" ? "Rangpur" : "Himmat"; }
    Opening: Sajid 1,000 (Super Admin ne set kiya tha) - sirf us ke apne store mein */
 var RB_CASH_FROM = "2026-12-13";
 var RB_CASH_OPEN = { "sajid": 1000 };
-function rbCashOpenFor(name) {
-  var k = rbNm(name), amt = Number(RB_CASH_OPEN[k]) || 0; if (!amt) return 0;
-  var st = "himmat"; ((rbGet("security", {}) || {}).people || []).forEach(function (x) { if (x && rbNm(x.name) === k && x.store) st = x.store; });
-  return st === RB_STORE ? amt : 0;
+function rbCashOpenFor(name) { return Number(RB_CASH_OPEN[rbNm(name)]) || 0; }
+/* bande ka cash hisab dono store (Himmat + Rangpur) ka ikatha - kisi bhi store se kholen ek hi hisab.
+   Is store ka live data + dusre store ka mehfooz data; transfers aur supplier payments pehle hi dono store ke */
+function rbBothStoresAll(all) {
+  all = all || {};
+  var other = RB_STORE === "rangpur" ? "himmat" : "rangpur";
+  function both(cur, key) { return (cur || []).concat(rbLsList(other, key)); }
+  return Object.assign({}, all, {
+    sales: both(all.sales, "sales"), advances: both(all.advances, "advances"), returnLog: both(all.returnLog, "returns"),
+    expenses: both(all.expenses, "expenses"), labourPayments: both(all.labourPayments, "labour-payments"),
+    labourers: both(all.labourers, "labourers"), cashAdjust: both(all.cashAdjust, "cash-adjust"),
+    supplierPayments: rbLsList(RB_STORE, "supplier-payments").length ? rbLsList(RB_STORE, "supplier-payments") : (all.supplierPayments || [])
+  });
 }
 function rbMakeBooks() {
   var people = ((rbGet("security", {}) || {}).people || []).filter(function (x) { return x && String(x.name || "").trim(); });
@@ -4140,7 +4149,7 @@ function RbBalFix(p) {
 }
 
 function DayBookReport(p) {
-  var all = p.all, r = p.range;
+  var all = rbBothStoresAll(p.all), r = p.range, storeAll = p.all;
   function before(d) { return r.from ? String(d || "") < r.from : false; }
   function inR(d) { return inDateRange(d, r.from, r.to); }
   function byDate(m, n) { return String(m.date || "").localeCompare(String(n.date || "")); }
@@ -4193,8 +4202,8 @@ function DayBookReport(p) {
   });
   rec.sort(byDate);
   out.sort(byDate);
-  var cs = (all.sales || []).filter(function (x) { return !x.isOpening && inR(x.date) && mine(x.createdByName, x.createdBy); }).sort(byDate);
-  var cp = (all.purchases || []).filter(function (x) { return inR(x.date) && mine(x.byName, x.by); }).sort(byDate);
+  var cs = (storeAll.sales || []).filter(function (x) { return !x.isOpening && inR(x.date) && mine(x.createdByName, x.createdBy); }).sort(byDate);
+  var cp = (storeAll.purchases || []).filter(function (x) { return inR(x.date) && mine(x.byName, x.by); }).sort(byDate);
 
   var recT = rec.reduce(function (n, x) { return n + x.amt; }, 0);
   var outT = out.reduce(function (n, x) { return n + x.amt; }, 0);
@@ -5596,6 +5605,7 @@ function rbLabourLedgerRows(t, lb, tot) {
 function rbPersonKey(nm, role) { var n = String(nm || "").trim(); return n ? rbCustKey(n) : "~" + (role === "admin" ? "admin" : "user"); }
 function rbPersonLabel(nm, role) { var n = String(nm || "").trim(); return n || ("(" + (role === "admin" ? "Admin" : "User") + " - naam ke baghair)"); }
 function rbPeopleLedgers(all) {
+  all = rbBothStoresAll(all);
   var map = {};
   var junk = { rows: [] };
   /* purani entries (naam wale login se pehle, sirf PIN se) - Day Book ki tarah us role ke pehle bande (jaise Admin Rafiq) ke khate mein */
