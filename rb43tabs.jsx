@@ -4043,6 +4043,16 @@ function rbNm(s) { return String(s || "").trim().toLowerCase(); }
 function rbPersonTag(x) { if (!x) return ""; return (x.role === "admin" ? "Admin" : "User") + (x.name ? " " + x.name : ""); }
 function rbStoreOf(st) { return st === "rangpur" ? "Rangpur" : "Himmat"; }
 /* sab login wale naam (dono store). purani entries (jin par naam nahi) har role ke pehle bande ki book mein */
+/* Naya hisab Bill #482 (13/12/2026) se: is se pehle sab Admin / User (Rafiq, Fayyaz, Sajid, Mehboob...) ka cash nil.
+   Purani entries mehfooz hain, sirf Day Book / bande ke ledger mein shumar nahi hotin.
+   Opening: Sajid 1,000 (Super Admin ne set kiya tha) - sirf us ke apne store mein */
+var RB_CASH_FROM = "2026-12-13";
+var RB_CASH_OPEN = { "sajid": 1000 };
+function rbCashOpenFor(name) {
+  var k = rbNm(name), amt = Number(RB_CASH_OPEN[k]) || 0; if (!amt) return 0;
+  var st = "himmat"; ((rbGet("security", {}) || {}).people || []).forEach(function (x) { if (x && rbNm(x.name) === k && x.store) st = x.store; });
+  return st === RB_STORE ? amt : 0;
+}
 function rbMakeBooks() {
   var people = ((rbGet("security", {}) || {}).people || []).filter(function (x) { return x && String(x.name || "").trim(); });
   if (!people.length) return [{ key: "~admin", name: "", role: "admin", legacy: true }, { key: "~accountant", name: "", role: "accountant", legacy: true }];
@@ -4143,8 +4153,10 @@ function DayBookReport(p) {
   var opening = 0;
   var rec = [];
   var out = [];
-  function addIn(d, row) { if (before(d)) opening += row.amt; else if (inR(d)) rec.push(row); }
-  function addOut(d, row) { if (before(d)) opening -= row.amt; else if (inR(d)) out.push(row); }
+  /* naya hisab RB_CASH_FROM (Bill #482) se - us se pehle ki entries shumar nahi */
+  function addIn(d, row) { if (String(d || "") < RB_CASH_FROM) return; if (before(d)) opening += row.amt; else if (inR(d)) rec.push(row); }
+  function addOut(d, row) { if (String(d || "") < RB_CASH_FROM) return; if (before(d)) opening -= row.amt; else if (inR(d)) out.push(row); }
+  if (book && book.name && rbCashOpenFor(book.name)) addIn(RB_CASH_FROM, { date: RB_CASH_FROM, title: "Opening", part: "Naya hisab (Bill #482 se)", vno: "", amt: rbCashOpenFor(book.name) });
   /* advance: jis ne liya us ki day book mein aaya; wapas kiya to jis ne diya us ki book se gaya.
      bill mein advance lagne par naqad nahi aata, is liye wo yahan dobara shumar nahi hota */
   (all.advances || []).forEach(function (x) {
@@ -5616,7 +5628,11 @@ function rbPeopleLedgers(all) {
   (all.supplierPayments || []).forEach(function (x) { P(x.byName, x.by || "admin").rows.push({ date: x.date, detail: "Supplier ko payment - " + (supName[x.supplierId] || "") + (x.note ? " (" + x.note + ")" : ""), b: Number(x.amount) || 0, fix: <RbSupFix coll="supplierPayments" item={x} label={"Supplier payment - " + (supName[x.supplierId] || "")} /> }); });
   var labName = {}; (all.labourers || []).forEach(function (x) { labName[x.id] = x.name; });
   (all.labourPayments || []).forEach(function (x) { if (x.type === "advCut" || x.noCash) return; P(x.byName, x.by || "admin").rows.push({ date: x.date, detail: (x.type === "advance" ? "Labour ko bara advance - " : "Labour ko payment - ") + (labName[x.labourerId] || ""), b: Number(x.amount) || 0, fix: <RbSupFix coll="labourPayments" item={x} label={"Labour payment - " + (labName[x.labourerId] || "")} /> }); });
-  return Object.keys(map).map(function (k) { map[k].rows = rbLedgerSort(map[k].rows); return map[k]; })
+  return Object.keys(map).map(function (k) {
+    var rws = map[k].rows.filter(function (r) { return !r.date || String(r.date) >= RB_CASH_FROM; });
+    var op = rbCashOpenFor(map[k].name);
+    if (op) rws.push({ date: RB_CASH_FROM, detail: "Opening - naya hisab (Bill #482 se)", a: op > 0 ? op : 0, b: op < 0 ? -op : 0 });
+    map[k].rows = rbLedgerSort(rws); return map[k]; })
     .sort(function (m, n) { return String(m.name).localeCompare(String(n.name)); });
 }
 
