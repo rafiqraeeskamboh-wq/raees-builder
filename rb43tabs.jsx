@@ -6735,6 +6735,47 @@ function RbBillWhoLedger(p) {
   );
 }
 /* Bill wasooli ledger: Tareekh, Bill No, Naam, Total Bill, har bande (Admin Rafiq, User Sajid...) ki wasooli, Baqi */
+/* Baqaya: bill ki date se ab tak kitna waqt - "1 mahina 4 din" */
+function rbSinceTxt(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); if (!m) return "";
+  var a = new Date(+m[1], +m[2] - 1, +m[3]), n = new Date(); n = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  if (a > n) return "";
+  var mon = (n.getFullYear() - a.getFullYear()) * 12 + (n.getMonth() - a.getMonth());
+  if (n.getDate() < a.getDate()) mon--;
+  var b = new Date(a.getFullYear(), a.getMonth() + mon, a.getDate());
+  if (b.getDate() !== a.getDate()) b = new Date(a.getFullYear(), a.getMonth() + mon + 1, 0);
+  var day = Math.round((n - b) / 86400000);
+  var yr = Math.floor(mon / 12); mon = mon % 12;
+  var out = [];
+  if (yr) out.push(yr + " saal");
+  if (mon) out.push(mon + (mon === 1 ? " mahina" : " mahine"));
+  if (day) out.push(day + " din");
+  return out.length ? out.join(" ") : "Aaj";
+}
+/* WhatsApp ke liye number: 03xx... -> 923xx... */
+function rbWaNum(m) { var d = String(m || "").replace(/[^\d]/g, ""); if (d.indexOf("00") === 0) d = d.slice(2); if (d.charAt(0) === "0") d = "92" + d.slice(1); else if (d.length === 10 && d.charAt(0) === "3") d = "92" + d; return d; }
+/* customer ko baqaya ki yaad-dahani ka paigham */
+function rbReminderMsg(name, bills, baqi, since) {
+  var bl = (bills || []).map(function (x) { return x.isOpening ? "Purana baqi" : "Bill #" + x.serial; }).join(", ");
+  return "Assalam o Alaikum " + (name || "") + ",\n" +
+    "Raees Builders (" + rbStoreName() + ") ki taraf se yaad-dahani:\n" +
+    (bl ? bl + "\n" : "") +
+    "Aap ka baqaya: Rs " + rbMoney(baqi) + (since && since !== "Aaj" ? " (" + since + " se)" : "") + "\n" +
+    "Meharbani farma kar jald ada kar dein. Shukriya.\n" +
+    "Raees Builders - 03416106462";
+}
+function rbSendReminder(how, mobile, msg) {
+  var url = how === "sms" ? "sms:" + String(mobile || "").replace(/[^\d+]/g, "") + "?body=" + encodeURIComponent(msg) : "https://wa.me/" + rbWaNum(mobile) + "?text=" + encodeURIComponent(msg);
+  if (how === "sms") window.location.href = url; else window.open(url, "_blank");
+}
+function RbReminderBtns(p) {
+  if (!p.mobile) return null;
+  var b = function (bg) { return { marginInlineStart: 4, padding: "1px 5px", borderRadius: 4, border: "none", background: bg, color: "#fff", fontSize: 9.5, fontWeight: 700, cursor: "pointer" }; };
+  return <span data-supfix="1" style={{ whiteSpace: "nowrap" }}>
+    <button onClick={function () { rbSendReminder("wa", p.mobile, p.msg); }} title="WhatsApp par reminder" style={b("#1FA855")}>WhatsApp</button>
+    <button onClick={function () { rbSendReminder("sms", p.mobile, p.msg); }} title="SMS reminder" style={b("#5A6B8C")}>SMS</button>
+  </span>;
+}
 /* Baqaya: ek customer ke sab baqaya bill ka tafseeli ledger - bill, wasooli, riayat, wapsi aur chalta baqi; aakhir mein kul baqaya */
 function RbCustBaqayaLedger(p) {
   rbUseBack(true, p.onClose);
@@ -6797,6 +6838,12 @@ function RbCustBaqayaLedger(p) {
           <button onClick={p.onClose} style={{ background: "none", border: "none", color: TC.cream, fontSize: 13, cursor: "pointer", padding: 0 }}>&#8592; Wapas</button>
           <span style={{ display: "flex", gap: 6, alignItems: "flex-start" }}><RbShotBtn targetId={idRef.current} name="baqaya-ledger" /><button onClick={printIt} style={{ padding: "8px 14px", borderRadius: 7, border: "none", background: TC.amber, color: TC.ink, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Print / PDF</button></span>
         </div>
+        {p.mobile ? (
+          <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+            <button onClick={function () { rbSendReminder("wa", p.mobile, rbReminderMsg(p.name, bills, kul, bills.length ? rbSinceTxt(bills[0].date) : "")); }} style={{ flex: 1, padding: "9px 8px", borderRadius: 8, border: "none", background: "#1FA855", color: "#fff", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>WhatsApp reminder bhejein</button>
+            <button onClick={function () { rbSendReminder("sms", p.mobile, rbReminderMsg(p.name, bills, kul, bills.length ? rbSinceTxt(bills[0].date) : "")); }} style={{ flex: 1, padding: "9px 8px", borderRadius: 8, border: "none", background: "#5A6B8C", color: "#fff", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>SMS reminder</button>
+          </div>
+        ) : null}
         {p.onBaqi ? (
           <div style={{ marginBottom: 10 }}>
             <div style={{ fontSize: 11, color: "#A39C8A", marginBottom: 6 }}>Wasooli payment - jis bill ki wasooli karni hai us par dabayein</div>
@@ -6811,7 +6858,7 @@ function RbCustBaqayaLedger(p) {
           <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, color: "#B0262B" }}>{p.t ? p.t("appName") : "Raees Builders"} - {rbStoreName()}</div>
           <RbTagline color="#9A6A12" size={12} />
           <div style={{ textAlign: "center", fontSize: 15, fontWeight: 700, color: "#1F3F8A", margin: "4px 0" }}>Baqaya Ledger - {p.name || "-"}</div>
-          <div style={{ textAlign: "center", fontSize: 11.5, color: "#333", marginBottom: 8 }}>{bills.length} bill{p.mobile ? " · " + p.mobile : ""}</div>
+          <div style={{ textAlign: "center", fontSize: 11.5, color: "#333", marginBottom: 8 }}>{bills.length} bill{p.mobile ? " · " + p.mobile : ""}{bills.length && rbSinceTxt(bills[0].date) ? " · " + rbSinceTxt(bills[0].date) + (rbSinceTxt(bills[0].date) !== "Aaj" ? " ho gaye" : "") : ""}</div>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead><tr>
               <th style={Object.assign({}, head, { width: "17%" })}>Date</th>
@@ -6905,7 +6952,8 @@ function RbBillWasooliLedger(p) {
     rows.forEach(function (r) {
       var ck = rbCustKey(r.s.customerName) || ("~" + r.s.id);
       var g = gIdx[ck];
-      if (!g) { g = gIdx[ck] = { key: ck, s: r.s, list: [], got: {}, baqi: 0 }; gRows.push(g); }
+      if (!g) { g = gIdx[ck] = { key: ck, s: r.s, first: r.s.date, list: [], got: {}, baqi: 0 }; gRows.push(g); }
+      if (String(r.s.date || "") < String(g.first || "")) g.first = r.s.date;
       g.list.push(r.s); g.baqi += r.baqi;
       Object.keys(r.got).forEach(function (k) { g.got[k] = (g.got[k] || 0) + r.got[k]; });
       if (String(r.s.date || "") > String(g.s.date || "")) g.s = r.s;
@@ -6986,7 +7034,8 @@ function RbBillWasooliLedger(p) {
               var multi = bq && r.list && r.list.length > 1;
               return (
                 <tr key={r.key || r.s.id}>
-                  <td style={cell}>{rbDate(r.s.date)}</td>
+                  {bq ? <td style={cell}>{rbDate(r.first)}{rbSinceTxt(r.first) ? <div style={{ fontSize: 9, fontWeight: 700, color: "#B5530F" }}>{rbSinceTxt(r.first)}{rbSinceTxt(r.first) !== "Aaj" ? " ho gaye" : ""}</div> : null}</td>
+                    : <td style={cell}>{rbDate(r.s.date)}</td>}
                   {multi ? <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700, whiteSpace: "normal", maxWidth: 70 })}>{r.list.map(function (x) { return x.isOpening ? "Purana" : x.serial; }).join(", ")}</td>
                     : <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{r.s.isOpening ? "-" : r.s.serial}</td>}
                   {multi ? <td onClick={function () { setOpenCust(r.key); }} title="Tafseel ledger" style={Object.assign({}, cell, { maxWidth: 130, whiteSpace: "normal", cursor: "pointer", color: "#1F3F8A", fontWeight: 700 })}>{r.s.customerName || "-"} <span style={{ fontSize: 9, color: "#555", fontWeight: 400 }}>({r.list.length} bill)</span> <span data-supfix="1" style={{ padding: "0 4px", borderRadius: 4, border: "1px solid #9A6A12", background: "#FFF6DD", color: "#9A6A12", fontSize: 9, fontWeight: 700 }}>Tafseel</span></td>
@@ -6994,6 +7043,7 @@ function RbBillWasooliLedger(p) {
                   {bq ? <td style={Object.assign({}, cell, { color: "#1F3F8A", fontWeight: 700 })}>
                     {mobOf(r.s) ? <a href={"tel:" + mobOf(r.s).replace(/[^\d+]/g, "")} title="Call karein" style={{ color: "#1F3F8A", textDecoration: "none" }}><span data-supfix="1">&#128222; </span>{mobOf(r.s)}</a> : "-"}
                     {p.onMobile ? <button data-supfix="1" onClick={function () { askMobile(r.s); }} style={{ marginInlineStart: 4, padding: "1px 5px", borderRadius: 4, border: "1px solid #2A4FC9", background: "#E8EEFF", color: "#2A4FC9", fontSize: 9.5, fontWeight: 700, cursor: "pointer" }}>{mobOf(r.s) ? "Badlein" : "+ Number"}</button> : null}
+                  <RbReminderBtns mobile={mobOf(r.s)} msg={rbReminderMsg(r.s.customerName, r.list, r.baqi, rbSinceTxt(r.first))} />
                   </td> : null}
                   {bq ? null : <td style={Object.assign({}, num, { fontWeight: 700 })}>{rbMoney(r.s.totalBill)}</td>}
                   {cols.map(function (k) { return <td key={k} style={Object.assign({}, num, { color: "#1E7A3C" })}>{r.got[k] ? rbMoney(r.got[k]) : ""}</td>; })}
