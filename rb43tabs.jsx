@@ -6734,6 +6734,105 @@ function RbBillWhoLedger(p) {
   );
 }
 /* Bill wasooli ledger: Tareekh, Bill No, Naam, Total Bill, har bande (Admin Rafiq, User Sajid...) ki wasooli, Baqi */
+/* Baqaya: ek customer ke sab baqaya bill ka tafseeli ledger - bill, wasooli, riayat, wapsi aur chalta baqi; aakhir mein kul baqaya */
+function RbCustBaqayaLedger(p) {
+  rbUseBack(true, p.onClose);
+  var idRef = React.useRef("rbcb" + rbUid());
+  var bills = (p.bills || []).slice().sort(function (m, n) { return String(m.date || "").localeCompare(String(n.date || "")) || ((Number(m.serial) || 0) - (Number(n.serial) || 0)); });
+  var rows = [], kul = 0;
+  bills.forEach(function (s) {
+    var tag = s.isOpening ? "Purana baqi" : "Bill #" + s.serial;
+    var pays = s.payments || [];
+    var disc = pays.reduce(function (n, py) { return n + (Number(py.discount) || 0); }, 0);
+    var ret = Number(s.returnedTotal) || 0;
+    var orig = (Number(s.totalBill) || 0) + ret + disc;
+    var dues = Math.max(0, Number(s.dues) || 0);
+    kul += dues;
+    rows.push({ date: s.date, detail: s.isOpening ? "Purana baqi" : tag + " (" + (s.type === "cash" ? "Cash" : "Pemaishe") + ")", a: orig, bold: true });
+    var paid = 0;
+    pays.forEach(function (py) {
+      var amt = Number(py.amount) || 0, d = Number(py.discount) || 0;
+      var who = String(py.byName || "").trim();
+      if (amt > 0) { paid += amt; rows.push({ date: py.date || s.date, detail: (py.fromAdvance ? "Advance se" : "Wasooli") + " - " + tag + (who ? " (" + who + ")" : "") + (py.note && !py.fromAdvance ? " - " + py.note : ""), b: amt }); }
+      if (d > 0) rows.push({ date: py.date || s.date, detail: "Riayat (discount) - " + tag, b: d });
+    });
+    if (ret > 0) rows.push({ date: s.date, detail: "Maal wapsi - " + tag, b: ret });
+    /* purane data mein farq ho to bhi aakhir ka baqi bill ke baqi ke barabar rahe */
+    var diff = (orig - paid - disc - ret) - dues;
+    if (Math.abs(diff) >= 1) rows.push({ date: s.date, detail: (diff > 0 ? "Pehle ki wasooli - " : "Izafa - ") + tag, a: diff < 0 ? -diff : 0, b: diff > 0 ? diff : 0 });
+  });
+  rows.sort(function (m, n) { return String(m.date || "").localeCompare(String(n.date || "")); });
+  var bal = 0, totA = 0, totB = 0;
+  var lines = rows.map(function (x) { bal += (Number(x.a) || 0) - (Number(x.b) || 0); totA += Number(x.a) || 0; totB += Number(x.b) || 0; return { x: x, bal: bal }; });
+  function printIt() {
+    var el = document.getElementById(idRef.current); if (!el) return;
+    var w = window.open("", "_blank"); if (!w) { window.print(); return; }
+    var cl = el.cloneNode(true); Array.prototype.forEach.call(cl.querySelectorAll("[data-supfix]"), function (n) { n.parentNode.removeChild(n); });
+    w.document.write("<html><head><title>Ledger</title><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:12px;font-family:Arial,sans-serif;background:#fff'>" + cl.outerHTML + "</body></html>");
+    w.document.close(); w.focus(); setTimeout(function () { w.print(); }, 400);
+  }
+  var cell = { border: "1px solid #bbb", padding: "3px 3px", fontSize: 10.5, color: "#222", verticalAlign: "top", whiteSpace: "nowrap" };
+  var head = Object.assign({}, cell, { background: "#EFE9D6", fontWeight: 700, whiteSpace: "normal", textAlign: "center" });
+  var num = Object.assign({}, cell, { textAlign: "right" });
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)", zIndex: 9500, overflowY: "auto" }}>
+      <div style={{ maxWidth: 560, margin: "0 auto", minHeight: "100vh", padding: "12px 6px", background: TC.appBg }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+          <button onClick={p.onClose} style={{ background: "none", border: "none", color: TC.cream, fontSize: 13, cursor: "pointer", padding: 0 }}>&#8592; Wapas</button>
+          <span style={{ display: "flex", gap: 6, alignItems: "flex-start" }}><RbShotBtn targetId={idRef.current} name="baqaya-ledger" /><button onClick={printIt} style={{ padding: "8px 14px", borderRadius: 7, border: "none", background: TC.amber, color: TC.ink, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Print / PDF</button></span>
+        </div>
+        {p.onBaqi ? (
+          <div style={{ marginBottom: 10 }}>
+            <div style={{ fontSize: 11, color: "#A39C8A", marginBottom: 6 }}>Wasooli payment - jis bill ki wasooli karni hai us par dabayein</div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {bills.filter(function (s) { return (Number(s.dues) || 0) > 0; }).map(function (s) {
+                return <button key={s.id} onClick={function () { p.onBaqi(s); }} style={{ flex: "1 1 45%", padding: "9px 8px", borderRadius: 8, border: "none", background: TC.stamp, color: TC.cream, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>{s.isOpening ? "Purana baqi" : "Bill #" + s.serial} · Rs {rbMoney(s.dues)}</button>;
+              })}
+            </div>
+          </div>
+        ) : null}
+        <div id={idRef.current} data-shot="1" style={{ background: "#fff", borderRadius: 6, padding: "10px 4px", overflowX: "auto", fontFamily: "Arial, Helvetica, sans-serif" }}>
+          <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, color: "#B0262B" }}>{p.t ? p.t("appName") : "Raees Builders"} - {rbStoreName()}</div>
+          <RbTagline color="#9A6A12" size={12} />
+          <div style={{ textAlign: "center", fontSize: 15, fontWeight: 700, color: "#1F3F8A", margin: "4px 0" }}>Baqaya Ledger - {p.name || "-"}</div>
+          <div style={{ textAlign: "center", fontSize: 11.5, color: "#333", marginBottom: 8 }}>{bills.length} bill{p.mobile ? " · " + p.mobile : ""}</div>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead><tr>
+              <th style={Object.assign({}, head, { width: "17%" })}>Date</th>
+              <th style={head}>Tafseel</th>
+              <th style={Object.assign({}, head, { width: "16%" })}>Bill</th>
+              <th style={Object.assign({}, head, { width: "16%", color: "#1E7A3C" })}>Wasooli</th>
+              <th style={Object.assign({}, head, { width: "17%", color: "#B0262B" })}>Baqi</th>
+            </tr></thead>
+            <tbody>
+              {lines.map(function (l, i) {
+                return (
+                  <tr key={i} style={l.x.bold ? { background: "#FBF7EA" } : null}>
+                    <td style={cell}>{rbDateDin(l.x.date)}</td>
+                    <td style={Object.assign({}, cell, { whiteSpace: "normal", fontWeight: l.x.bold ? 700 : 400 })}>{l.x.detail}</td>
+                    <td style={Object.assign({}, num, { fontWeight: 700 })}>{l.x.a ? rbMoney(l.x.a) : ""}</td>
+                    <td style={Object.assign({}, num, { color: "#1E7A3C" })}>{l.x.b ? rbMoney(l.x.b) : ""}</td>
+                    <td style={Object.assign({}, num, { fontWeight: 700, color: l.bal > 0 ? "#C0262D" : "#1E7A3C" })}>{(l.bal < 0 ? "-" : "") + rbMoney(Math.abs(l.bal))}</td>
+                  </tr>
+                );
+              })}
+              <tr>
+                <td colSpan={2} style={Object.assign({}, num, { fontWeight: 700, background: "#F6F1E1" })}>Kul</td>
+                <td style={Object.assign({}, num, { fontWeight: 700, background: "#F6F1E1" })}>{rbMoney(totA)}</td>
+                <td style={Object.assign({}, num, { fontWeight: 700, background: "#F6F1E1", color: "#1E7A3C" })}>{rbMoney(totB)}</td>
+                <td style={Object.assign({}, num, { fontWeight: 800, background: "#F6F1E1", color: "#C0262D" })}>{rbMoney(kul)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div style={{ marginTop: 8, padding: "8px 10px", border: "2px solid #C0262D", borderRadius: 6, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: "#222" }}>Total Baqaya ({bills.length} bill)</span>
+            <span style={{ fontSize: 17, fontWeight: 800, color: "#C0262D" }}>Rs {rbMoney(kul)}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 function RbBillWasooliLedger(p) {
   var bq = !!p.baqayaOnly; /* Baqaya page: sirf baqi wale bill (purana baqaya bhi), shuru se */
   var BQ_FROM = "2026-12-12"; /* Baqaya page par sirf is date se aage ki wasooli ke khane - pehle ka sirf Baqi */
@@ -6780,6 +6879,21 @@ function RbBillWasooliLedger(p) {
     rows.push({ s: s, got: got, baqi: baqi });
   });
   var cols = Object.keys(people).map(function (k) { return people[k]; }).sort(function (m, n) { return (m.ord - n.ord) || m.k.localeCompare(n.k); }).map(function (x) { return x.k; });
+  /* Baqaya: ek customer ke 2 ya zyada bill hon to ek hi line - kul baqaya ikatha (tafseel ledger mein) */
+  var oc = React.useState(""), openCust = oc[0], setOpenCust = oc[1];
+  if (bq) {
+    var gIdx = {}, gRows = [];
+    rows.forEach(function (r) {
+      var ck = rbCustKey(r.s.customerName) || ("~" + r.s.id);
+      var g = gIdx[ck];
+      if (!g) { g = gIdx[ck] = { key: ck, s: r.s, list: [], got: {}, baqi: 0 }; gRows.push(g); }
+      g.list.push(r.s); g.baqi += r.baqi;
+      Object.keys(r.got).forEach(function (k) { g.got[k] = (g.got[k] || 0) + r.got[k]; });
+      if (String(r.s.date || "") > String(g.s.date || "")) g.s = r.s;
+    });
+    rows = gRows;
+  }
+  var billCount = bq ? rows.reduce(function (n, r) { return n + r.list.length; }, 0) : rows.length;
   /* Baqaya: naam ke aage Mobile ka khana (is bill mein na ho to usi customer ke kisi aur bill se) */
   var mobByName = {};
   (p.sales || []).forEach(function (s) { var m = String((s && s.mobile) || "").trim(); if (m) { var ck = rbCustKey(s.customerName); if (!mobByName[ck]) mobByName[ck] = m; } });
@@ -6831,6 +6945,7 @@ function RbBillWasooliLedger(p) {
           {cols.filter(function (k) { return k !== "Advance"; }).map(function (k) { return <button key={k} onClick={function () { setOpenWho(k); }} style={{ flex: "1 1 45%", padding: "9px 8px", borderRadius: 8, border: "none", background: TC.success, color: TC.cream, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>{k} ka hisab (aaya / gaya)</button>; })}
         </div>
       ) : null}
+      {openCust ? (function () { var g = null; rows.forEach(function (r) { if (r.key === openCust) g = r; }); return g ? <RbCustBaqayaLedger t={p.t} name={g.s.customerName} mobile={mobOf(g.s)} bills={g.list} onBaqi={p.onBaqi ? function (s) { setOpenCust(""); p.onBaqi(s); } : null} onClose={function () { setOpenCust(""); }} /> : null; })() : null}
       {openWho ? <RbWasooliDetail t={p.t} who={openWho} list={det[openWho] || []} dated={dated} all={p.all} from={f} to={rng === "custom" ? to : (rng === "all" ? "" : rbToday())} onClose={function () { setOpenWho(null); }} /> : null}
       <div id={idRef.current} data-shot="1" style={{ background: "#fff", borderRadius: 6, padding: "10px 4px", overflowX: "auto", fontFamily: "Arial, Helvetica, sans-serif" }}>
         <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, color: "#B0262B" }}>{p.t ? p.t("appName") : "Raees Builders"} - {rbStoreName()}</div>
@@ -6849,23 +6964,27 @@ function RbBillWasooliLedger(p) {
           </tr></thead>
           <tbody>
             {rows.length === 0 ? <tr><td colSpan={5 + cols.length} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Is waqt mein koi bill nahi</td></tr> : rows.map(function (r) {
+              var multi = bq && r.list && r.list.length > 1;
               return (
-                <tr key={r.s.id}>
+                <tr key={r.key || r.s.id}>
                   <td style={cell}>{rbDate(r.s.date)}</td>
-                  <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{r.s.isOpening ? "-" : r.s.serial}</td>
-                  <td style={Object.assign({}, cell, { maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis" })}>{r.s.customerName || "-"}{r.s.isOpening ? " (purana baqi)" : ""}</td>
+                  {multi ? <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700, whiteSpace: "normal", maxWidth: 70 })}>{r.list.map(function (x) { return x.isOpening ? "Purana" : x.serial; }).join(", ")}</td>
+                    : <td style={Object.assign({}, cell, { textAlign: "center", fontWeight: 700 })}>{r.s.isOpening ? "-" : r.s.serial}</td>}
+                  {multi ? <td onClick={function () { setOpenCust(r.key); }} title="Tafseel ledger" style={Object.assign({}, cell, { maxWidth: 130, whiteSpace: "normal", cursor: "pointer", color: "#1F3F8A", fontWeight: 700 })}>{r.s.customerName || "-"} <span style={{ fontSize: 9, color: "#555", fontWeight: 400 }}>({r.list.length} bill)</span> <span data-supfix="1" style={{ padding: "0 4px", borderRadius: 4, border: "1px solid #9A6A12", background: "#FFF6DD", color: "#9A6A12", fontSize: 9, fontWeight: 700 }}>Tafseel</span></td>
+                    : <td style={Object.assign({}, cell, { maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis" })}>{r.s.customerName || "-"}{r.s.isOpening ? " (purana baqi)" : ""}</td>}
                   {bq ? <td style={Object.assign({}, cell, { color: "#1F3F8A", fontWeight: 700 })}>
                     {mobOf(r.s) ? <a href={"tel:" + mobOf(r.s).replace(/[^\d+]/g, "")} title="Call karein" style={{ color: "#1F3F8A", textDecoration: "none" }}><span data-supfix="1">&#128222; </span>{mobOf(r.s)}</a> : "-"}
                     {p.onMobile ? <button data-supfix="1" onClick={function () { askMobile(r.s); }} style={{ marginInlineStart: 4, padding: "1px 5px", borderRadius: 4, border: "1px solid #2A4FC9", background: "#E8EEFF", color: "#2A4FC9", fontSize: 9.5, fontWeight: 700, cursor: "pointer" }}>{mobOf(r.s) ? "Badlein" : "+ Number"}</button> : null}
                   </td> : null}
                   {bq ? null : <td style={Object.assign({}, num, { fontWeight: 700 })}>{rbMoney(r.s.totalBill)}</td>}
                   {cols.map(function (k) { return <td key={k} style={Object.assign({}, num, { color: "#1E7A3C" })}>{r.got[k] ? rbMoney(r.got[k]) : ""}</td>; })}
-                  <td onClick={p.onBaqi && r.baqi > 0 ? function () { p.onBaqi(r.s); } : undefined} title={p.onBaqi && r.baqi > 0 ? "Wasooli payment" : undefined} style={Object.assign({}, num, { fontWeight: 700, color: r.baqi > 0 ? "#C0262D" : "#1E7A3C", cursor: p.onBaqi && r.baqi > 0 ? "pointer" : "default", background: p.onBaqi && r.baqi > 0 ? "#FDECEA" : undefined })}>{rbMoney(r.baqi)}</td>
+                  {multi ? <td onClick={function () { setOpenCust(r.key); }} title="Tafseel ledger - yahan se har bill ki wasooli" style={Object.assign({}, num, { fontWeight: 800, color: "#C0262D", cursor: "pointer", background: "#FDECEA" })}>{rbMoney(r.baqi)}</td>
+                  : <td onClick={p.onBaqi && r.baqi > 0 ? function () { p.onBaqi(r.s); } : undefined} title={p.onBaqi && r.baqi > 0 ? "Wasooli payment" : undefined} style={Object.assign({}, num, { fontWeight: 700, color: r.baqi > 0 ? "#C0262D" : "#1E7A3C", cursor: p.onBaqi && r.baqi > 0 ? "pointer" : "default", background: p.onBaqi && r.baqi > 0 ? "#FDECEA" : undefined })}>{rbMoney(r.baqi)}</td>}
                 </tr>
               );
             })}
             <tr>
-              <td colSpan={bq ? 4 : 3} style={Object.assign({}, totC, { textAlign: "right" })}>Kul ({rows.length} bill)</td>
+              <td colSpan={bq ? 4 : 3} style={Object.assign({}, totC, { textAlign: "right" })}>Kul ({bq ? rows.length + " customer · " + billCount + " bill" : rows.length + " bill"})</td>
               {bq ? null : <td style={totC}>{rbMoney(tot.bill)}</td>}
               {cols.map(function (k) { return <td key={k} style={Object.assign({}, totC, { color: "#1E7A3C" })}>{rbMoney(tot.by[k] || 0)}</td>; })}
               <td style={Object.assign({}, totC, { color: tot.baqi > 0 ? "#C0262D" : "#1E7A3C" })}>{rbMoney(tot.baqi)}</td>
