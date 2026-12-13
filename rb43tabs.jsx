@@ -6801,7 +6801,7 @@ function rbSendReminder(how, mobile, msg) {
 function RbReminderBtns(p) {
   if (!p.mobile) return null;
   /* chhote khali (outline) icon - Call aur WhatsApp; SMS hata diya */
-  var ib = { display: "inline-flex", alignItems: "center", justifyContent: "center", width: 21, height: 17, padding: 0, margin: 0, border: "none", background: "transparent", cursor: "pointer", verticalAlign: "middle" };
+  var ib = { display: "inline-flex", alignItems: "center", justifyContent: "center", width: 18, height: 17, padding: 0, margin: 0, border: "none", background: "transparent", cursor: "pointer", verticalAlign: "middle" };
   return <span data-supfix="1" style={{ whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 2 }}>
     <a href={"tel:" + String(p.mobile).replace(/[^\d+]/g, "")} title="Call karein" style={ib}>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1F3F8A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
@@ -7053,6 +7053,49 @@ function RbBillWasooliLedger(p) {
         <RbTagline color="#9A6A12" size={12} />
         <div style={{ textAlign: "center", fontSize: 15, fontWeight: 700, color: "#1F3F8A", margin: "4px 0" }}>{bq ? "Baqaya - Wasooli" : "Bill Ledger - Wasooli"}</div>
         <div style={{ textAlign: "center", fontSize: 11.5, color: "#333", marginBottom: 8 }}>{dated}</div>
+        {bq ? (
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead><tr>
+            <th style={head}>Date</th>
+            <th style={head}>Bill</th>
+            <th style={head}>Naam</th>
+            <th style={head}>Mobile</th>
+            <th style={Object.assign({}, head, { color: "#B0262B" })}>Baqi</th>
+            {cols.map(function (k) { return <th key={k} style={Object.assign({}, head, { color: "#1E7A3C" })}>{k}</th>; })}
+          </tr></thead>
+          <tbody>
+            {rows.length === 0 ? <tr><td colSpan={5 + cols.length} style={Object.assign({}, cell, { textAlign: "center", color: "#888" })}>Koi baqaya nahi</td></tr> : rows.map(function (r) {
+              var multi = r.list && r.list.length > 1;
+              var since = rbSinceTxt(r.first);
+              var mob = mobOf(r.s);
+              /* ek hi line - patli row */
+              var c1 = Object.assign({}, cell, { padding: "2px 2px", lineHeight: 1.1, whiteSpace: "nowrap" });
+              return (
+                <tr key={r.key || r.s.id}>
+                  <td style={Object.assign({}, c1, { fontSize: 8.5 })}>{rbDate(r.first)}{since ? <span style={{ marginInlineStart: 2, fontSize: 7.5, fontWeight: 700, color: "#B5530F" }}>{since}</span> : null}</td>
+                  <td style={Object.assign({}, c1, { textAlign: "center", fontSize: 8, fontWeight: 700, color: "#555" })}>{multi ? r.list.map(function (x) { return x.isOpening ? "P" : x.serial; }).join(",") : (r.s.isOpening ? "-" : r.s.serial)}</td>
+                  <td onClick={function () { setOpenCust(r.key); }} title="Tafseel ledger" style={Object.assign({}, c1, { maxWidth: 70, overflow: "hidden", textOverflow: "ellipsis", fontSize: 11, fontWeight: 700, color: "#1F3F8A", cursor: "pointer" })}>{r.s.customerName || "-"}{r.s.isOpening && !multi ? " (purana)" : ""}</td>
+                  <td style={Object.assign({}, c1, { textAlign: "center", padding: "0 1px" })}>
+                    <span data-supfix="1" style={{ display: "inline-flex", alignItems: "center", verticalAlign: "middle" }}>
+                      <RbReminderBtns mobile={mob} msg={rbReminderMsg(r.s.customerName, r.list, r.baqi, since)} />
+                      {p.onMobile ? (mob
+                        ? <button onClick={function () { askMobile(r.s); }} title={"Number: " + mob + " - badlein"} style={{ width: 16, height: 16, padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#6B6455" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+                        : <button onClick={function () { askMobile(r.s); }} style={{ padding: "0 4px", borderRadius: 4, border: "1px solid #2A4FC9", background: "#E8EEFF", color: "#2A4FC9", fontSize: 8.5, fontWeight: 700, cursor: "pointer", lineHeight: 1.4 }}>+ No</button>) : null}
+                    </span>
+                  </td>
+                  <td onClick={multi ? function () { setOpenCust(r.key); } : (p.onBaqi && r.baqi > 0 ? function () { p.onBaqi(r.s); } : undefined)} title={multi ? "Tafseel ledger - yahan se har bill ki wasooli" : "Wasooli payment"} style={Object.assign({}, c1, { textAlign: "right", fontSize: 11, fontWeight: 800, color: r.baqi > 0 ? "#C0262D" : "#1E7A3C", cursor: "pointer", background: r.baqi > 0 ? "#FDECEA" : undefined })}>{rbMoney(r.baqi)}</td>
+                  {cols.map(function (k) { return <td key={k} style={Object.assign({}, c1, { textAlign: "right", fontSize: 9.5, color: "#1E7A3C" })}>{r.got[k] ? rbMoney(r.got[k]) : ""}</td>; })}
+                </tr>
+              );
+            })}
+            <tr>
+              <td colSpan={4} style={Object.assign({}, totC, { textAlign: "right", fontSize: 9.5 })}>Kul ({rows.length} customer · {billCount} bill)</td>
+              <td style={Object.assign({}, totC, { fontSize: 11, color: tot.baqi > 0 ? "#C0262D" : "#1E7A3C" })}>{rbMoney(tot.baqi)}</td>
+              {cols.map(function (k) { return <td key={k} style={Object.assign({}, totC, { fontSize: 9.5, color: "#1E7A3C" })}>{rbMoney(tot.by[k] || 0)}</td>; })}
+            </tr>
+          </tbody>
+        </table>
+        ) : (
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr>
             <th style={head}>Date</th>
@@ -7098,6 +7141,7 @@ function RbBillWasooliLedger(p) {
             </tr>
           </tbody>
         </table>
+        )}
       </div>
     </div>
   );
