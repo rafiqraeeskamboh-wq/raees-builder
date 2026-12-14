@@ -6855,16 +6855,18 @@ function rbDrawDueImage(p, cb) {
   function go() {
     c.fillStyle = "#FFFDF6"; c.fillRect(0, 0, W, 2600);
     /* neela patta - card jaisa */
-    var g = c.createLinearGradient(0, 0, 0, 170); g.addColorStop(0, "#2BA9EC"); g.addColorStop(1, "#1384CF"); c.fillStyle = g; c.fillRect(0, 0, W, 170);
-    txt("ایمانداری بہترین حکمت عملی ہے", W / 2, 18, { size: 12, weight: 700, color: "#fff", align: "center" });
-    if (img.naturalWidth) { var iw = 280, ih = iw * img.naturalHeight / img.naturalWidth; c.drawImage(img, (W - iw) / 2, 32, iw, ih); }
+    /* heading chhoti - patla patta (message halka lage) */
+    var iw = 170, ih = img.naturalWidth ? iw * img.naturalHeight / img.naturalWidth : 60, bandH = 22 + ih + 30;
+    var g = c.createLinearGradient(0, 0, 0, bandH); g.addColorStop(0, "#2BA9EC"); g.addColorStop(1, "#1384CF"); c.fillStyle = g; c.fillRect(0, 0, W, bandH);
+    txt("ایمانداری بہترین حکمت عملی ہے", W / 2, 13, { size: 11, weight: 700, color: "#fff", align: "center" });
+    if (img.naturalWidth) c.drawImage(img, (W - iw) / 2, 22, iw, ih);
     c.shadowColor = "rgba(0,0,0,0.5)"; c.shadowBlur = 2; c.shadowOffsetX = 1; c.shadowOffsetY = 1;
-    txt("✦ جو نام ہے اعتماد کا ✦", W / 2, 152, { size: 15, weight: 700, color: "#FFE34D", align: "center" });
+    txt("✦ جو نام ہے اعتماد کا ✦", W / 2, 22 + ih + 14, { size: 13.5, weight: 700, color: "#FFE34D", align: "center" });
     c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0;
-    var y = 182;
-    c.fillStyle = "#1F3F8A"; rrect(PAD, y, IN, 32, 6); c.fill();
-    txt("یاد دہانی — بقایا رقم", W / 2, y + 16, { size: 15, weight: 700, color: "#fff", align: "center" });
-    y += 50;
+    var y = bandH + 10;
+    c.fillStyle = "#1F3F8A"; rrect(PAD, y, IN, 28, 6); c.fill();
+    txt("یاد دہانی — بقایا رقم", W / 2, y + 14, { size: 14, weight: 700, color: "#fff", align: "center" });
+    y += 44;
     txt("رئیس بلڈرز کی طرف سے السلام علیکم!", R, y, { size: 14, weight: 700 });
     y += 18;
     /* naam / bill / date ka dabba */
