@@ -6991,11 +6991,8 @@ function rbDueTextUr(name, bills, baqi, since) {
   return L.join("\n");
 }
 function RbDueNoticeBtn(p) {
-  var a = React.useState(false), open = a[0], setOpen = a[1];
-  return <React.Fragment>
-    <button onClick={function () { setOpen(true); }} title="WhatsApp par reminder" style={p.style}>{p.children}</button>
-    {open ? <RbDueNotice name={p.name} mobile={p.mobile} bills={p.bills} baqi={p.baqi} since={p.since} onClose={function () { setOpen(false); }} /> : null}
-  </React.Fragment>;
+  /* seedha usi bande ka WhatsApp chat - message pehle se likha (tasveer WhatsApp seedha number par nahi jane deta) */
+  return <button onClick={function () { rbSendReminder("wa", p.mobile, rbDueTextUr(p.name, p.bills, p.baqi, p.since)); }} title="WhatsApp par reminder" style={p.style}>{p.children}</button>;
 }
 function RbReminderBtns(p) {
   if (!p.mobile) return null;
