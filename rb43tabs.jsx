@@ -6856,19 +6856,20 @@ function rbDrawDueImage(p, cb) {
     c.fillStyle = "#FFFDF6"; c.fillRect(0, 0, W, 2600);
     /* neela patta - card jaisa */
     /* heading chhoti - patla patta (message halka lage) */
-    /* card wala asal "رئیس بلڈرز" (saaf kiya hua) - chhota */
-    var iw = 165, ih = img.naturalWidth ? iw * img.naturalHeight / img.naturalWidth : 62, bandH = 14 + ih + 32;
+    /* upar sirf "رئیس بلڈرز" (saaf - seedha likha hua) aur us ke neeche "یاد دہانی" */
+    var bandH = 92;
     var g = c.createLinearGradient(0, 0, 0, bandH); g.addColorStop(0, "#2BA9EC"); g.addColorStop(1, "#1384CF"); c.fillStyle = g; c.fillRect(0, 0, W, bandH);
-    if (img.naturalWidth) c.drawImage(img, (W - iw) / 2, 14, iw, ih);
-    c.shadowColor = "rgba(0,0,0,0.5)"; c.shadowBlur = 2; c.shadowOffsetX = 1; c.shadowOffsetY = 1;
-    txt("✦ جو نام ہے اعتماد کا ✦", W / 2, 14 + ih + 14, { size: 13.5, weight: 700, color: "#FFE34D", align: "center" });
-    c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0;
-    /* chhota "یاد دہانی" */
-    var y = bandH + 10;
-    font(12.5, 700); c.direction = "rtl"; var yw = tw("یاد دہانی — بقایا رقم") + 36;
-    c.fillStyle = "#1F3F8A"; rrect((W - yw) / 2, y, yw, 30, 15); c.fill();
-    txt("یاد دہانی — بقایا رقم", W / 2, y + 13, { size: 12.5, weight: 700, color: "#fff", align: "center" });
-    y += 54;
+    (function () {
+      var ty = 34, t = "رئیس بلڈرز";
+      font(30, 700); c.direction = "rtl"; c.textAlign = "center";
+      c.lineJoin = "round"; c.miterLimit = 2;
+      c.shadowColor = "rgba(0,0,0,0.35)"; c.shadowBlur = 3; c.shadowOffsetX = 1; c.shadowOffsetY = 2;
+      c.strokeStyle = "#fff"; c.lineWidth = 6; c.strokeText(t, W / 2, ty);
+      c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0;
+      c.fillStyle = "#D7261C"; c.fillText(t, W / 2, ty);
+    })();
+    txt("یاد دہانی — بقایا رقم", W / 2, 72, { size: 13, weight: 700, color: "#FFE34D", align: "center" });
+    var y = bandH + 26;
     txt("رئیس بلڈرز کی طرف سے السلام علیکم!", R, y, { size: 14, weight: 700 });
     y += 22;
     /* naam / bill / date ka dabba */
