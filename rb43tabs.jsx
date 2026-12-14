@@ -6807,6 +6807,11 @@ function rbSinceUr(txt) {
   if (parts.length <= 1) return parts.join("");
   return parts.slice(0, -1).join("، ") + " اور " + parts[parts.length - 1];
 }
+function rbDueFooterUr() {
+  return rbStoreName() === "Rangpur"
+    ? { branch: "برانچ نمبر 2: رنگپور فیکٹری", who: "محمد فیاض", mob: "0346-5106462" }
+    : { branch: "برانچ نمبر 1: ہمت فیکٹری", who: "محمد رفیق", mob: "0341-6106462" };
+}
 function rbDueRowsUr(billsIn) {
   var bills = (billsIn || []).slice().sort(function (m, n) { return String(m.date || "").localeCompare(String(n.date || "")) || ((Number(m.serial) || 0) - (Number(n.serial) || 0)); });
   var rows = [];
@@ -6860,7 +6865,7 @@ function RbDueNotice(p) {
   var bills = p.bills || [];
   var billNos = bills.map(function (x) { return x.isOpening ? "پرانا بقایا" : String(x.serial); }).join("، ");
   var sinceUr = rbSinceUr(p.since);
-  var store = rbStoreName() === "Rangpur" ? "رنگپور اسٹور" : "ہمت اسٹور";
+  var ft = rbDueFooterUr();
   var ur = { fontFamily: "'Baloo Bhaijaan 2', 'Noto Naskh Arabic', serif", fontWeight: 600, direction: "rtl", letterSpacing: 0 }; /* card jaisa mota gol khat */
   var ltr = { direction: "ltr", unicodeBidi: "isolate", fontFamily: "Arial, Helvetica, sans-serif" };
   function textSend() { rbSendReminder("wa", p.mobile, rbDueTextUr(p.name, p.bills, p.baqi, p.since)); }
@@ -6941,9 +6946,8 @@ function RbDueNotice(p) {
             <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 2, textAlign: "center" })}>شکریہ</div>
             <div style={{ height: 1, background: "#D9CBA0", margin: "8px 0 4px" }}></div>
             <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 1.8 })}>
-              <div>منجانب: <b>رئیس بلڈرز، {store}</b></div>
-              <div style={{ fontSize: 15, fontWeight: 700, color: "#B0262B" }}>محمد رفیق</div>
-              <div>رابطہ: <span style={Object.assign({}, ltr, { fontSize: 13, fontWeight: 700 })}>0341-6106462</span></div>
+              <div style={{ fontWeight: 700 }}>{ft.branch}</div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: "#B0262B" }}>{ft.who} <span style={Object.assign({}, ltr, { fontSize: 14, fontWeight: 700, color: "#222", marginInlineStart: 8 })}>{ft.mob}</span></div>
             </div>
           </div>
         </div>
@@ -6954,7 +6958,7 @@ function RbDueNotice(p) {
 function rbDueTextUr(name, bills, baqi, since) {
   var billNos = (bills || []).map(function (x) { return x.isOpening ? "پرانا بقایا" : String(x.serial); }).join("، ");
   var sinceUr = rbSinceUr(since);
-  var store = rbStoreName() === "Rangpur" ? "رنگپور اسٹور" : "ہمت اسٹور";
+  var ft = rbDueFooterUr();
   var L = [];
   L.push("*رئیس بلڈرز*");
   L.push("جو نام ہے اعتماد کا");
@@ -6982,9 +6986,8 @@ function rbDueTextUr(name, bills, baqi, since) {
   L.push("*لہٰذا گزارش ہے کہ ہماری پیمنٹ آج ہی کلیئر فرما دیں۔*");
   L.push("شکریہ");
   L.push("");
-  L.push("منجانب: رئیس بلڈرز، " + store);
-  L.push("محمد رفیق");
-  L.push("رابطہ: 0341-6106462");
+  L.push(ft.branch);
+  L.push(ft.who + "  " + ft.mob);
   return L.join("\n");
 }
 function RbDueNoticeBtn(p) {
