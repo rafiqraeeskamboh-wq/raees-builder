@@ -6880,7 +6880,7 @@ function rbDrawDueImage(p, cb) {
     y += bh + 22;
     /* baqaya raqam */
     txt("آپ کا بقایا مبلغ", W / 2, y, { size: 14, weight: 700, align: "center" });
-    y += 26;
+    y += 36;
     var num = rbMoney(p.baqi); font(26, 800, AF); var nw = tw(num); font(16, 700); var rw = tw("روپے");
     var boxW = nw + rw + 44, bx = (W - boxW) / 2;
     c.fillStyle = "#FDECEA"; rrect(bx, y - 20, boxW, 40, 8); c.fill(); c.strokeStyle = "#B0262B"; c.lineWidth = 2; c.stroke();
@@ -6925,6 +6925,7 @@ function rbDrawDueImage(p, cb) {
     wrap("ہماری سیل نقد (کیش) پر ہوتی ہے، لیکن ہم نے آپ سے تعلق کی وجہ سے یہ رقم ادھار کی تھی، جس کی ادائیگی میں اب بہت زیادہ تاخیر ہو چکی ہے۔", IN, 13.5, 600).forEach(function (ln) { txt(ln, R, y, { size: 13.5, weight: 600 }); y += 26; });
     y += 4;
     wrap("لہٰذا گزارش ہے کہ ہماری پیمنٹ آج ہی کلیئر فرما دیں۔", IN, 14.5, 700).forEach(function (ln) { txt(ln, W / 2, y, { size: 14.5, weight: 700, color: "#1F3F8A", align: "center" }); y += 28; });
+    y += 2;
     txt("شکریہ", W / 2, y, { size: 13.5, weight: 600, align: "center" });
     y += 20;
     c.fillStyle = "#D9CBA0"; c.fillRect(PAD, y, IN, 1);
