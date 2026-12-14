@@ -6869,6 +6869,23 @@ function RbDueNotice(p) {
   var ur = { fontFamily: "'Baloo Bhaijaan 2', 'Noto Naskh Arabic', serif", fontWeight: 600, direction: "rtl", letterSpacing: 0 }; /* card jaisa mota gol khat */
   var ltr = { direction: "ltr", unicodeBidi: "isolate", fontFamily: "Arial, Helvetica, sans-serif" };
   function textSend() { rbSendReminder("wa", p.mobile, rbDueTextUr(p.name, p.bills, p.baqi, p.since)); }
+  var d = React.useState(false), sent = d[0], setSent = d[1];
+  function saveFile() { try { var u = URL.createObjectURL(file), aa = document.createElement("a"); aa.href = u; aa.download = fname; document.body.appendChild(aa); aa.click(); document.body.removeChild(aa); setTimeout(function () { URL.revokeObjectURL(u); }, 5000); } catch (e) {} }
+  function openChat() { window.open("https://wa.me/" + rbWaNum(p.mobile), "_blank"); }
+  function direct() {
+    if (!file) { textSend(); return; }
+    setSent(true);
+    saveFile();
+    var done = false; function go() { if (done) return; done = true; openChat(); }
+    try {
+      if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+        navigator.clipboard.write([new window.ClipboardItem({ "image/png": file })]).then(go, go);
+        setTimeout(go, 1500);
+        return;
+      }
+    } catch (e) {}
+    go();
+  }
   function send() {
     if (file && typeof File !== "undefined" && file instanceof File && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
       navigator.share({ files: [file] }).catch(function (e) { if (!e || e.name !== "AbortError") textSend(); });
@@ -6878,13 +6895,21 @@ function RbDueNotice(p) {
     textSend();
   }
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 9800, overflowY: "auto" }}>
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 9800, overflowY: "auto", whiteSpace: "normal", textAlign: "left", fontFamily: "Arial, Helvetica, sans-serif" }}>
       <div style={{ maxWidth: 420, margin: "0 auto", minHeight: "100vh", padding: "12px 8px", background: TC.appBg }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10 }}>
           <button onClick={p.onClose} style={{ background: "none", border: "none", color: TC.cream, fontSize: 13, cursor: "pointer", padding: 0 }}>&#8592; Wapas</button>
-          <button onClick={send} disabled={!!msg} style={{ padding: "9px 14px", borderRadius: 8, border: "none", background: "#1FA855", color: "#fff", fontSize: 13, fontWeight: 700, cursor: msg ? "default" : "pointer", opacity: msg ? 0.6 : 1 }}>WhatsApp par bhejein</button>
+          <span style={{ display: "flex", gap: 6 }}>
+            <button onClick={send} disabled={!!msg} style={{ padding: "9px 10px", borderRadius: 8, border: "1.5px solid #1FA855", background: "transparent", color: "#1FA855", fontSize: 12, fontWeight: 700, cursor: msg ? "default" : "pointer", opacity: msg ? 0.6 : 1 }}>Share se</button>
+            <button onClick={direct} disabled={!!msg} style={{ padding: "9px 14px", borderRadius: 8, border: "none", background: "#1FA855", color: "#fff", fontSize: 13, fontWeight: 700, cursor: msg ? "default" : "pointer", opacity: msg ? 0.6 : 1 }}>Seedha bhejein</button>
+          </span>
         </div>
         {msg ? <div style={{ textAlign: "center", color: TC.cream, fontSize: 12, marginBottom: 8 }}>{msg}</div> : null}
+        <div style={{ background: sent ? "#1E3A26" : "transparent", border: "1px solid #3A362C", borderRadius: 8, padding: "7px 10px", color: TC.cream, fontSize: 12, lineHeight: 1.5, marginBottom: 10 }}>
+          <b>Seedha bhejein</b> dabane se tasveer copy aur phone mein save ho jayegi, aur {p.name || "customer"} ka WhatsApp chat khul jayega.<br />
+          Chat mein likhne wali jagah ko <b>daba kar rakhein → Paste</b>, tasveer aa jayegi, phir Send.<br />
+          <span style={{ color: "#A39C8A" }}>Paste na aaye to 📎 → Gallery → sab se nayi tasveer.</span>
+        </div>
         <div style={{ display: "flex", justifyContent: "center" }}>
           <div id={idRef.current} dir="rtl" style={{ width: 360, background: "#FFFDF6", border: "2px solid #9A6A12", borderRadius: 10, padding: "14px 16px 16px", boxSizing: "border-box", color: "#222", whiteSpace: "normal", textAlign: "right", direction: "rtl" }}>
             <div style={{ margin: "-14px -16px 10px", padding: "6px 8px 8px", borderRadius: "8px 8px 0 0", background: "linear-gradient(180deg, #2BA9EC, #1384CF)", textAlign: "center" }}>
@@ -6991,8 +7016,11 @@ function rbDueTextUr(name, bills, baqi, since) {
   return L.join("\n");
 }
 function RbDueNoticeBtn(p) {
-  /* seedha usi bande ka WhatsApp chat - message pehle se likha (tasveer WhatsApp seedha number par nahi jane deta) */
-  return <button onClick={function () { rbSendReminder("wa", p.mobile, rbDueTextUr(p.name, p.bills, p.baqi, p.since)); }} title="WhatsApp par reminder" style={p.style}>{p.children}</button>;
+  var a = React.useState(false), open = a[0], setOpen = a[1];
+  return <React.Fragment>
+    <button onClick={function () { setOpen(true); }} title="WhatsApp par reminder" style={p.style}>{p.children}</button>
+    {open ? <RbDueNotice name={p.name} mobile={p.mobile} bills={p.bills} baqi={p.baqi} since={p.since} onClose={function () { setOpen(false); }} /> : null}
+  </React.Fragment>;
 }
 function RbReminderBtns(p) {
   if (!p.mobile) return null;
