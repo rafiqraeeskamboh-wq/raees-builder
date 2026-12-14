@@ -6840,7 +6840,7 @@ function RbDueNotice(p) {
   var billNos = bills.map(function (x) { return x.isOpening ? "پرانا بقایا" : String(x.serial); }).join("، ");
   var sinceUr = rbSinceUr(p.since);
   var store = rbStoreName() === "Rangpur" ? "رنگپور اسٹور" : "ہمت اسٹور";
-  var ur = { fontFamily: "'Noto Naskh Arabic', 'Urdu Naskh Asiatype', serif", fontWeight: 600, direction: "rtl", letterSpacing: 0 }; /* card wala mota Naskh khat */
+  var ur = { fontFamily: "'Baloo Bhaijaan 2', 'Noto Naskh Arabic', serif", fontWeight: 600, direction: "rtl", letterSpacing: 0 }; /* card jaisa mota gol khat */
   var ltr = { direction: "ltr", unicodeBidi: "isolate", fontFamily: "Arial, Helvetica, sans-serif" };
   function send() {
     var el = document.getElementById(idRef.current); if (!el) return;
@@ -6858,8 +6858,8 @@ function RbDueNotice(p) {
           <div id={idRef.current} dir="rtl" style={{ width: 360, background: "#FFFDF6", border: "2px solid #9A6A12", borderRadius: 10, padding: "14px 16px 16px", boxSizing: "border-box", color: "#222", whiteSpace: "normal", textAlign: "right", direction: "rtl" }}>
             <div style={{ margin: "-14px -16px 10px", padding: "6px 8px 8px", borderRadius: "8px 8px 0 0", background: "linear-gradient(180deg, #2BA9EC, #1384CF)", textAlign: "center" }}>
               <div style={Object.assign({}, ur, { fontSize: 12, fontWeight: 700, color: "#fff", lineHeight: 1.6 })}>ایمانداری بہترین حکمت عملی ہے</div>
-              <div style={Object.assign({}, ur, { fontSize: 42, fontWeight: 700, color: "#E3261B", lineHeight: 1.35, textShadow: "2px 0 0 #fff, -2px 0 0 #fff, 0 2px 0 #fff, 0 -2px 0 #fff, 2px 2px 0 #fff, -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff, 3px 4px 4px rgba(0,0,0,0.45)" })}>رئیس بلڈرز</div>
-              <div style={Object.assign({}, ur, { fontSize: 14, fontWeight: 700, color: "#FFE34D", lineHeight: 1.7, textShadow: "1px 1px 2px rgba(0,0,0,0.5)" })}>&#10022; جو نام ہے اعتماد کا &#10022;</div>
+              <div style={{ textAlign: "center", lineHeight: 0, padding: "2px 0" }}><img src="rb-title-card.png" alt="رئیس بلڈرز" style={{ width: 270, height: "auto", display: "inline-block" }} /></div>
+              <div style={Object.assign({}, ur, { fontSize: 15, fontWeight: 700, color: "#FFE34D", lineHeight: 1.6, textShadow: "1px 1px 2px rgba(0,0,0,0.5)" })}>&#10022; جو نام ہے اعتماد کا &#10022;</div>
             </div>
             <div style={Object.assign({}, ur, { textAlign: "center", fontSize: 15, fontWeight: 700, color: "#fff", background: "#1F3F8A", borderRadius: 6, lineHeight: 2, padding: "0 8px" })}>یاد دہانی — بقایا رقم</div>
             <div style={Object.assign({}, ur, { fontSize: 14, lineHeight: 1.8, marginTop: 8 })}>رئیس بلڈرز کی طرف سے <b>السلام علیکم!</b></div>

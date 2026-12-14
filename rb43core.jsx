@@ -785,7 +785,7 @@ function Ico(p) {
 
 /* ---------------- fonts + print css ---------------- */
 function FontLoader() {
-  var css = "@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@500;700&family=Noto+Naskh+Arabic:wght@500;700&display=swap');"
+  var css = "@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@500;700&family=Noto+Naskh+Arabic:wght@500;700&family=Baloo+Bhaijaan+2:wght@500;600;700;800&display=swap');"
     + ".rb-display{font-family:'Oswald',sans-serif;letter-spacing:.02em;text-transform:uppercase}"
     + ".rb-mono{font-family:'Courier Prime',monospace}"
     + ".rb-urdu{font-family:'Noto Nastaliq Urdu',serif;line-height:2.1}"
