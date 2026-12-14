@@ -6856,10 +6856,20 @@ function rbDrawDueImage(p, cb) {
     c.fillStyle = "#FFFDF6"; c.fillRect(0, 0, W, 2600);
     /* neela patta - card jaisa */
     /* heading chhoti - patla patta (message halka lage) */
-    var iw = 170, ih = img.naturalWidth ? iw * img.naturalHeight / img.naturalWidth : 60, bandH = 22 + ih + 30;
+    var ih = 50, bandH = 22 + ih + 30;
     var g = c.createLinearGradient(0, 0, 0, bandH); g.addColorStop(0, "#2BA9EC"); g.addColorStop(1, "#1384CF"); c.fillStyle = g; c.fillRect(0, 0, W, bandH);
     txt("ایمانداری بہترین حکمت عملی ہے", W / 2, 13, { size: 11, weight: 700, color: "#fff", align: "center" });
-    if (img.naturalWidth) c.drawImage(img, (W - iw) / 2, 22, iw, ih);
+    /* "رئیس بلڈرز" khud likha - card jaisa: laal, safed kinara, saaya */
+    (function () {
+      var ty = 22 + ih / 2 + 2, t = "رئیس بلڈرز";
+      font(38, 800); c.direction = "rtl"; c.textAlign = "center";
+      c.lineJoin = "round"; c.miterLimit = 2;
+      c.shadowColor = "rgba(0,0,0,0.45)"; c.shadowBlur = 4; c.shadowOffsetX = 2; c.shadowOffsetY = 3;
+      c.strokeStyle = "#fff"; c.lineWidth = 7; c.strokeText(t, W / 2, ty);
+      c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0;
+      var rg = c.createLinearGradient(0, ty - 20, 0, ty + 20); rg.addColorStop(0, "#F0502A"); rg.addColorStop(1, "#C8261F");
+      c.fillStyle = rg; c.fillText(t, W / 2, ty);
+    })();
     c.shadowColor = "rgba(0,0,0,0.5)"; c.shadowBlur = 2; c.shadowOffsetX = 1; c.shadowOffsetY = 1;
     txt("✦ جو نام ہے اعتماد کا ✦", W / 2, 22 + ih + 14, { size: 13.5, weight: 700, color: "#FFE34D", align: "center" });
     c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0;
