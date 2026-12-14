@@ -6864,10 +6864,8 @@ function rbDrawDueImage(p, cb) {
     c.shadowColor = "rgba(0,0,0,0.5)"; c.shadowBlur = 2; c.shadowOffsetX = 1; c.shadowOffsetY = 1;
     txt("✦ جو نام ہے اعتماد کا ✦", W / 2, 32 + ih + 14, { size: 13.5, weight: 700, color: "#FFE34D", align: "center" });
     c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0;
-    var y = bandH + 12;
-    c.fillStyle = "#1F3F8A"; rrect(PAD, y, IN, 42, 6); c.fill();
-    txt("یاد دہانی — بقایا رقم", W / 2, y + 19, { size: 14, weight: 700, color: "#fff", align: "center" });
-    y += 70;
+    /* "یاد دہانی — بقایا رقم" wala patta hata diya */
+    var y = bandH + 28;
     txt("رئیس بلڈرز کی طرف سے السلام علیکم!", R, y, { size: 14, weight: 700 });
     y += 22;
     /* naam / bill / date ka dabba */
