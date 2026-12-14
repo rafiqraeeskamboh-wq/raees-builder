@@ -6837,6 +6837,112 @@ function rbDueRowsUr(billsIn) {
   var bal = 0;
   return rows.map(function (x) { bal += (Number(x.a) || 0) - (Number(x.b) || 0); return Object.assign({ bal: bal }, x); });
 }
+/* Baqaya reminder ki tasveer seedha canvas par khenchi jati hai (html2canvas mote Urdu font ko neeche khiska deta tha) */
+function rbDrawDueImage(p, cb) {
+  var W = 360, S = 2, PAD = 16, IN = W - PAD * 2, R = W - PAD;
+  var UF = "'Baloo Bhaijaan 2', 'Noto Naskh Arabic', sans-serif", AF = "Arial, Helvetica, sans-serif";
+  var cv = document.createElement("canvas"); cv.width = W * S; cv.height = 2600 * S;
+  var c = cv.getContext("2d"); c.scale(S, S); c.textBaseline = "middle";
+  function font(sz, wt, fam) { c.font = (wt || 600) + " " + sz + "px " + (fam || UF); }
+  function tw(t) { return c.measureText(t).width; }
+  function txt(t, x, y, o) { o = o || {}; font(o.size || 13, o.weight, o.fam); c.fillStyle = o.color || "#222"; c.direction = o.ltr ? "ltr" : "rtl"; c.textAlign = o.align || "right"; c.fillText(t, x, y); return tw(t); }
+  function rrect(x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  function wrap(t, maxW, sz, wt) { font(sz, wt); c.direction = "rtl"; var ws = String(t).split(" "), out = [], cur = ""; ws.forEach(function (w) { var n = cur ? cur + " " + w : w; if (tw(n) > maxW && cur) { out.push(cur); cur = w; } else cur = n; }); if (cur) out.push(cur); return out; }
+  function fit(t, maxW, sz, wt, fam) { var z = sz; font(z, wt, fam); while (tw(t) > maxW && z > 7) { z -= 0.5; font(z, wt, fam); } return z; }
+  var img = new Image();
+  img.onload = img.onerror = function () { try { go(); } catch (e) { cb(null); } };
+  img.src = "rb-title-card.png";
+  function go() {
+    c.fillStyle = "#FFFDF6"; c.fillRect(0, 0, W, 2600);
+    /* neela patta - card jaisa */
+    var g = c.createLinearGradient(0, 0, 0, 170); g.addColorStop(0, "#2BA9EC"); g.addColorStop(1, "#1384CF"); c.fillStyle = g; c.fillRect(0, 0, W, 170);
+    txt("ایمانداری بہترین حکمت عملی ہے", W / 2, 18, { size: 12, weight: 700, color: "#fff", align: "center" });
+    if (img.naturalWidth) { var iw = 280, ih = iw * img.naturalHeight / img.naturalWidth; c.drawImage(img, (W - iw) / 2, 32, iw, ih); }
+    c.shadowColor = "rgba(0,0,0,0.5)"; c.shadowBlur = 2; c.shadowOffsetX = 1; c.shadowOffsetY = 1;
+    txt("✦ جو نام ہے اعتماد کا ✦", W / 2, 152, { size: 15, weight: 700, color: "#FFE34D", align: "center" });
+    c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0;
+    var y = 182;
+    c.fillStyle = "#1F3F8A"; rrect(PAD, y, IN, 32, 6); c.fill();
+    txt("یاد دہانی — بقایا رقم", W / 2, y + 16, { size: 15, weight: 700, color: "#fff", align: "center" });
+    y += 50;
+    txt("رئیس بلڈرز کی طرف سے السلام علیکم!", R, y, { size: 14, weight: 700 });
+    y += 18;
+    /* naam / bill / date ka dabba */
+    var rows = [["نام:", p.name || "-", 15, "#1F3F8A"], ["بل نمبر:", p.billNos || "-", 14, "#222"], ["تاریخ:", rbDate(rbToday()), 13, "#222"]];
+    var bh = rows.length * 27 + 10;
+    c.fillStyle = "#FBF5E3"; rrect(PAD, y, IN, bh, 6); c.fill(); c.strokeStyle = "#D9CBA0"; c.lineWidth = 1; c.stroke();
+    rows.forEach(function (r, i) {
+      var yy = y + 18 + i * 27;
+      var lw = txt(r[0], R - 10, yy, { size: 13.5, weight: 600 });
+      var mx = IN - 30 - lw, z = fit(r[1], mx, r[2], 700, AF);
+      txt(r[1], R - 16 - lw, yy, { size: z, weight: 700, fam: AF, color: r[3], ltr: true, align: "right" });
+    });
+    y += bh + 22;
+    /* baqaya raqam */
+    txt("آپ کا بقایا مبلغ", W / 2, y, { size: 14, weight: 700, align: "center" });
+    y += 26;
+    var num = rbMoney(p.baqi); font(26, 800, AF); var nw = tw(num); font(16, 700); var rw = tw("روپے");
+    var boxW = nw + rw + 44, bx = (W - boxW) / 2;
+    c.fillStyle = "#FDECEA"; rrect(bx, y - 20, boxW, 40, 8); c.fill(); c.strokeStyle = "#B0262B"; c.lineWidth = 2; c.stroke();
+    txt(num, bx + boxW - 16, y + 1, { size: 26, weight: 800, fam: AF, color: "#B0262B", ltr: true, align: "right" });
+    txt("روپے", bx + 16 + rw, y + 2, { size: 16, weight: 700, color: "#B0262B", align: "right" });
+    y += 36;
+    if (p.sinceUr && p.sinceUr !== "آج") {
+      var segs = [["جو کہ ", "#222"], [p.sinceUr, "#B5530F"], [" سے بقایا ہے۔", "#222"]];
+      font(13.5, 700); var tot = 0; segs.forEach(function (sg) { tot += tw(sg[0]); });
+      var x = W / 2 + tot / 2; segs.forEach(function (sg) { x -= txt(sg[0], x, y, { size: 13.5, weight: 700, color: sg[1] }); });
+      y += 28;
+    }
+    /* khate ki tafseel */
+    var lines = p.lines || [];
+    if (lines.length) {
+      y += 4;
+      txt("آپ کے کھاتے کی تفصیل", R, y, { size: 14, weight: 700, color: "#1F3F8A" });
+      y += 16;
+      var cw = [64, 0, 56, 50, 56]; cw[1] = IN - cw[0] - cw[2] - cw[3] - cw[4];
+      var cx = [], xx = R; cw.forEach(function (w) { cx.push(xx); xx -= w; });
+      function cellBox(i, yy, h, fill) { c.fillStyle = fill; c.fillRect(cx[i] - cw[i], yy, cw[i], h); c.strokeStyle = "#D9CBA0"; c.lineWidth = 1; c.strokeRect(cx[i] - cw[i], yy, cw[i], h); }
+      var heads = ["تاریخ", "تفصیل", "بل رقم", "ادا کیے", "بقایا"];
+      heads.forEach(function (h, i) { cellBox(i, y, 26, "#1384CF"); txt(h, cx[i] - cw[i] / 2, y + 13, { size: 11.5, weight: 700, color: "#fff", align: "center" }); });
+      y += 26;
+      lines.forEach(function (l) {
+        var bg = l.bold ? "#FBF5E3" : "#fff";
+        for (var i = 0; i < 5; i++) cellBox(i, y, 24, bg);
+        var m = y + 12;
+        txt(rbDate(l.date), cx[0] - cw[0] / 2, m, { size: fit(rbDate(l.date), cw[0] - 6, 10, 400, AF), weight: 400, fam: AF, ltr: true, align: "center" });
+        txt(l.detail, cx[1] - 4, m + 1, { size: fit(l.detail, cw[1] - 8, 11, l.bold ? 700 : 600), weight: l.bold ? 700 : 600 });
+        if (l.a) txt(rbMoney(l.a), cx[2] - cw[2] / 2, m, { size: 10.5, weight: 700, fam: AF, ltr: true, align: "center" });
+        if (l.b) txt(rbMoney(l.b), cx[3] - cw[3] / 2, m, { size: 10.5, weight: 700, fam: AF, ltr: true, align: "center", color: "#1E7A3C" });
+        txt(rbMoney(Math.abs(l.bal)), cx[4] - cw[4] / 2, m, { size: 10.5, weight: 700, fam: AF, ltr: true, align: "center", color: l.bal > 0 ? "#C0262D" : "#1E7A3C" });
+        y += 24;
+      });
+      c.fillStyle = "#FDECEA"; c.fillRect(PAD, y, IN, 26); c.strokeStyle = "#D9CBA0"; c.strokeRect(PAD, y, IN, 26); c.strokeRect(cx[4] - cw[4], y, cw[4], 26);
+      txt("کل بقایا", cx[0] - 6, y + 13, { size: 12.5, weight: 700 });
+      txt(rbMoney(lines[lines.length - 1].bal), cx[4] - cw[4] / 2, y + 13, { size: 12, weight: 800, fam: AF, ltr: true, align: "center", color: "#C0262D" });
+      y += 26 + 18;
+    }
+    /* guzarish */
+    wrap("ہماری سیل نقد (کیش) پر ہوتی ہے، لیکن ہم نے آپ سے تعلق کی وجہ سے یہ رقم ادھار کی تھی، جس کی ادائیگی میں اب بہت زیادہ تاخیر ہو چکی ہے۔", IN, 13.5, 600).forEach(function (ln) { txt(ln, R, y, { size: 13.5, weight: 600 }); y += 26; });
+    y += 4;
+    wrap("لہٰذا گزارش ہے کہ ہماری پیمنٹ آج ہی کلیئر فرما دیں۔", IN, 14.5, 700).forEach(function (ln) { txt(ln, W / 2, y, { size: 14.5, weight: 700, color: "#1F3F8A", align: "center" }); y += 28; });
+    txt("شکریہ", W / 2, y, { size: 13.5, weight: 600, align: "center" });
+    y += 20;
+    c.fillStyle = "#D9CBA0"; c.fillRect(PAD, y, IN, 1);
+    y += 20;
+    var ft = rbDueFooterUr();
+    txt(ft.branch, R, y, { size: 13.5, weight: 700 });
+    y += 28;
+    var ww = txt(ft.who, R, y, { size: 15.5, weight: 700, color: "#B0262B" });
+    txt(ft.mob, R - ww - 10, y + 1, { size: 14, weight: 700, fam: AF, ltr: true, align: "right" });
+    y += 26;
+    /* kinara aur kaat */
+    var H = Math.ceil(y);
+    var out = document.createElement("canvas"); out.width = W * S; out.height = H * S;
+    var o = out.getContext("2d"); o.drawImage(cv, 0, 0, W * S, H * S, 0, 0, W * S, H * S);
+    o.lineWidth = 2 * S; o.strokeStyle = "#9A6A12"; o.strokeRect(S, S, W * S - 2 * S, H * S - 2 * S);
+    cb(out);
+  }
+}
 function RbDueNotice(p) {
   rbUseBack(true, p.onClose);
   var a = React.useState("Tasveer tayyar ho rahi hai..."), msg = a[0], setMsg = a[1];
@@ -6844,22 +6950,23 @@ function RbDueNotice(p) {
   var idRef = React.useRef("rbdn" + rbUid());
   var fname = "baqaya-" + String(p.name || "customer").replace(/[^\w]+/g, "-") + ".png";
   /* safha khulte hi tasveer pehle se bana lein - taake Send dabate hi foran Share khule (der se phone Share rok deta hai) */
+  var pv = React.useState(""), preview = pv[0], setPreview = pv[1];
   React.useEffect(function () {
     var dead = false;
     function make() {
-      var el = document.getElementById(idRef.current);
-      if (!el || !window.html2canvas) { setMsg(""); return; }
-      window.html2canvas(el, { backgroundColor: "#FFFDF6", scale: 2, useCORS: true, logging: false, onclone: function (doc) { try { Array.prototype.forEach.call(doc.querySelectorAll("[dir=rtl]"), function (n) { n.style.letterSpacing = "0px"; }); } catch (e) {} } }).then(function (canvas) {
+      rbDrawDueImage({ name: p.name, billNos: billNos, baqi: p.baqi, sinceUr: sinceUr, lines: rbDueRowsUr(bills) }, function (canvas) {
+        if (dead) return;
+        if (!canvas) { setMsg(""); return; }
+        try { setPreview(canvas.toDataURL("image/png")); } catch (e) {}
         canvas.toBlob(function (blob) {
           if (dead) return;
-          if (!blob) { setMsg(""); return; }
-          try { setFile(new File([blob], fname, { type: "image/png" })); } catch (e) { setFile(blob); }
+          if (blob) { try { setFile(new File([blob], fname, { type: "image/png" })); } catch (e) { setFile(blob); } }
           setMsg("");
         }, "image/png");
-      }).catch(function () { if (!dead) setMsg(""); });
+      });
     }
-    var go = function () { setTimeout(make, 350); };
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
+    var fl = document.fonts && document.fonts.load ? Promise.all(["600 16px 'Baloo Bhaijaan 2'", "700 16px 'Baloo Bhaijaan 2'", "800 16px 'Baloo Bhaijaan 2'", "600 16px 'Noto Naskh Arabic'"].map(function (f) { return document.fonts.load(f, "رئیس").catch(function () {}); })) : null;
+    if (fl) fl.then(make, make); else make();
     return function () { dead = true; };
   }, []);
   var bills = p.bills || [];
@@ -6910,7 +7017,8 @@ function RbDueNotice(p) {
           Chat mein likhne wali jagah ko <b>daba kar rakhein → Paste</b>, tasveer aa jayegi, phir Send.<br />
           <span style={{ color: "#A39C8A" }}>Paste na aaye to 📎 → Gallery → sab se nayi tasveer.</span>
         </div>
-        <div style={{ display: "flex", justifyContent: "center" }}>
+        {preview ? <div style={{ display: "flex", justifyContent: "center" }}><img src={preview} alt="Baqaya reminder" style={{ width: 360, maxWidth: "100%", height: "auto", display: "block", borderRadius: 10 }} /></div> : null}
+        <div style={{ display: preview ? "none" : "flex", justifyContent: "center" }}>
           <div id={idRef.current} dir="rtl" style={{ width: 360, background: "#FFFDF6", border: "2px solid #9A6A12", borderRadius: 10, padding: "14px 16px 16px", boxSizing: "border-box", color: "#222", whiteSpace: "normal", textAlign: "right", direction: "rtl" }}>
             <div style={{ margin: "-14px -16px 10px", padding: "6px 8px 8px", borderRadius: "8px 8px 0 0", background: "linear-gradient(180deg, #2BA9EC, #1384CF)", textAlign: "center" }}>
               <div style={Object.assign({}, ur, { fontSize: 12, fontWeight: 700, color: "#fff", lineHeight: 1.6 })}>ایمانداری بہترین حکمت عملی ہے</div>
