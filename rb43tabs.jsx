@@ -6925,12 +6925,44 @@ function RbDueNotice(p) {
     </div>
   );
 }
+function rbDueTextUr(name, bills, baqi, since) {
+  var billNos = (bills || []).map(function (x) { return x.isOpening ? "پرانا بقایا" : String(x.serial); }).join("، ");
+  var sinceUr = rbSinceUr(since);
+  var store = rbStoreName() === "Rangpur" ? "رنگپور اسٹور" : "ہمت اسٹور";
+  var L = [];
+  L.push("*رئیس بلڈرز*");
+  L.push("جو نام ہے اعتماد کا");
+  L.push("");
+  L.push("*یاد دہانی — بقایا رقم*");
+  L.push("رئیس بلڈرز کی طرف سے السلام علیکم!");
+  L.push("");
+  L.push("نام: " + (name || "-"));
+  if (billNos) L.push("بل نمبر: " + billNos);
+  L.push("تاریخ: " + rbDate(rbToday()));
+  L.push("");
+  L.push("آپ کا بقایا مبلغ: *" + rbMoney(baqi) + " روپے*");
+  if (sinceUr && sinceUr !== "آج") L.push("جو کہ " + sinceUr + " سے بقایا ہے۔");
+  var lines = rbDueRowsUr(bills);
+  if (lines.length) {
+    L.push("");
+    L.push("*آپ کے کھاتے کی تفصیل:*");
+    lines.forEach(function (l) {
+      L.push(rbDate(l.date) + " — " + l.detail + ": " + rbMoney(l.a || l.b || 0) + " — بقایا " + rbMoney(Math.abs(l.bal)));
+    });
+    L.push("*کل بقایا: " + rbMoney(lines[lines.length - 1].bal) + " روپے*");
+  }
+  L.push("");
+  L.push("ہماری سیل نقد (کیش) پر ہوتی ہے، لیکن ہم نے آپ سے تعلق کی وجہ سے یہ رقم ادھار کی تھی، جس کی ادائیگی میں اب بہت زیادہ تاخیر ہو چکی ہے۔");
+  L.push("*لہٰذا گزارش ہے کہ ہماری پیمنٹ آج ہی کلیئر فرما دیں۔*");
+  L.push("شکریہ");
+  L.push("");
+  L.push("منجانب: رئیس بلڈرز، " + store);
+  L.push("محمد رفیق");
+  L.push("رابطہ: 0341-6106462");
+  return L.join("\n");
+}
 function RbDueNoticeBtn(p) {
-  var a = React.useState(false), open = a[0], setOpen = a[1];
-  return <React.Fragment>
-    <button onClick={function () { setOpen(true); }} title="WhatsApp par reminder" style={p.style}>{p.children}</button>
-    {open ? <RbDueNotice name={p.name} mobile={p.mobile} bills={p.bills} baqi={p.baqi} since={p.since} onClose={function () { setOpen(false); }} /> : null}
-  </React.Fragment>;
+  return <button onClick={function () { rbSendReminder("wa", p.mobile, rbDueTextUr(p.name, p.bills, p.baqi, p.since)); }} title="WhatsApp par reminder" style={p.style}>{p.children}</button>;
 }
 function RbReminderBtns(p) {
   if (!p.mobile) return null;
