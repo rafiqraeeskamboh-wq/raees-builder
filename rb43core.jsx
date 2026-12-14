@@ -784,6 +784,25 @@ function Ico(p) {
 }
 
 /* ---------------- fonts + print css ---------------- */
+/* Poore app mein jahan bhi Urdu huroof hon, woh Nastaliq mein aayen:
+   Nastaliq ke font-face ko app ke har font (Inter, Arial waghera) ke naam se sirf Urdu huroof (unicode-range) ke liye jor dete hain.
+   English/Roman likhai apne font mein hi rehti hai. Sirf dikhawat - data par koi asar nahi. */
+(function rbNastaliqEverywhere() {
+  try {
+    if (typeof fetch !== "function" || typeof document === "undefined") return;
+    var fams = ["Inter", "Arial", "Helvetica", "Oswald", "Courier Prime", "Noto Naskh Arabic", "Baloo Bhaijaan 2", "Segoe UI", "Roboto"];
+    fetch("https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;500;600;700&display=swap").then(function (r) { return r.ok ? r.text() : ""; }).then(function (css) {
+      if (!css) return;
+      var blocks = css.match(/@font-face\s*{[^}]*}/g) || [], out = [];
+      blocks.forEach(function (b) {
+        if (!/U\+06|U\+FB5|U\+FD|U\+FE7/i.test(b)) return; /* sirf Urdu/Arabi huroof wale hisse */
+        fams.forEach(function (f) { out.push(b.replace(/font-family:\s*['"][^'"]+['"]/i, "font-family: '" + f + "'")); });
+      });
+      if (!out.length) return;
+      var st = document.createElement("style"); st.id = "rb-nastaliq-all"; st.textContent = out.join("\n"); document.head.appendChild(st);
+    }).catch(function () {});
+  } catch (e) {}
+})();
 function FontLoader() {
   var css = "@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@500;700&family=Noto+Naskh+Arabic:wght@500;700&family=Baloo+Bhaijaan+2:wght@500;600;700;800&display=swap');"
     + ".rb-display{font-family:'Oswald',sans-serif;letter-spacing:.02em;text-transform:uppercase}"
