@@ -6815,7 +6815,7 @@ function RbDueNotice(p) {
   var billNos = bills.map(function (x) { return x.isOpening ? "پرانا بقایا" : String(x.serial); }).join("، ");
   var sinceUr = rbSinceUr(p.since);
   var store = rbStoreName() === "Rangpur" ? "رنگپور اسٹور" : "ہمت اسٹور";
-  var ur = { fontFamily: "'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif", direction: "rtl", letterSpacing: 0 };
+  var ur = { fontFamily: "'Noto Naskh Arabic', 'Urdu Naskh Asiatype', serif", fontWeight: 600, direction: "rtl", letterSpacing: 0 }; /* card wala mota Naskh khat */
   var ltr = { direction: "ltr", unicodeBidi: "isolate", fontFamily: "Arial, Helvetica, sans-serif" };
   function send() {
     var el = document.getElementById(idRef.current); if (!el) return;
@@ -6831,12 +6831,12 @@ function RbDueNotice(p) {
         {msg ? <div style={{ textAlign: "center", color: TC.cream, fontSize: 12, marginBottom: 8 }}>{msg}</div> : null}
         <div style={{ display: "flex", justifyContent: "center" }}>
           <div id={idRef.current} dir="rtl" style={{ width: 360, background: "#FFFDF6", border: "2px solid #9A6A12", borderRadius: 10, padding: "14px 16px 16px", boxSizing: "border-box", color: "#222", whiteSpace: "normal", textAlign: "right", direction: "rtl" }}>
-            <div style={Object.assign({}, ur, { textAlign: "center", fontSize: 28, fontWeight: 700, color: "#B0262B", lineHeight: 1.9 })}>رئیس بلڈرز</div>
-            <div style={Object.assign({}, ur, { textAlign: "center", fontSize: 13, color: "#9A6A12", lineHeight: 1.9, marginTop: -6 })}>&#10022; جو نام ہے اعتماد کا &#10022;</div>
+            <div style={Object.assign({}, ur, { textAlign: "center", fontSize: 34, fontWeight: 700, color: "#C8261F", lineHeight: 1.5 })}>رئیس بلڈرز</div>
+            <div style={Object.assign({}, ur, { textAlign: "center", fontSize: 13, color: "#9A6A12", lineHeight: 1.6, marginTop: -2 })}>&#10022; جو نام ہے اعتماد کا &#10022;</div>
             <div style={{ height: 2, background: "linear-gradient(90deg, transparent, #9A6A12, transparent)", margin: "8px 0 10px" }}></div>
             <div style={Object.assign({}, ur, { textAlign: "center", fontSize: 15, fontWeight: 700, color: "#fff", background: "#1F3F8A", borderRadius: 6, lineHeight: 2, padding: "0 8px" })}>یاد دہانی — بقایا رقم</div>
-            <div style={Object.assign({}, ur, { fontSize: 14, lineHeight: 2.2, marginTop: 8 })}>رئیس بلڈرز کی طرف سے <b>السلام علیکم!</b></div>
-            <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 2.3, border: "1px solid #D9CBA0", borderRadius: 6, padding: "2px 10px", background: "#FBF5E3" })}>
+            <div style={Object.assign({}, ur, { fontSize: 14, lineHeight: 1.8, marginTop: 8 })}>رئیس بلڈرز کی طرف سے <b>السلام علیکم!</b></div>
+            <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 1.9, border: "1px solid #D9CBA0", borderRadius: 6, padding: "2px 10px", background: "#FBF5E3" })}>
               <div>نام: <b style={Object.assign({}, ltr, { fontSize: 15, color: "#1F3F8A" })}>{p.name || "-"}</b></div>
               <div>بل نمبر: <b style={Object.assign({}, ltr, { fontSize: 14 })}>{billNos || "-"}</b></div>
               <div>تاریخ: <span style={Object.assign({}, ltr, { fontSize: 13 })}>{rbDate(rbToday())}</span></div>
@@ -6847,17 +6847,17 @@ function RbDueNotice(p) {
                 <span style={Object.assign({}, ltr, { fontSize: 24, fontWeight: 800, color: "#B0262B" })}>{rbMoney(p.baqi)}</span>
                 <span style={Object.assign({}, ur, { fontSize: 15, fontWeight: 700, color: "#B0262B", lineHeight: 2 })}>روپے</span>
               </div>
-              {sinceUr && sinceUr !== "آج" ? <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 2.2, marginTop: 4 })}>جو کہ <b style={{ color: "#B5530F" }}>{sinceUr}</b> سے بقایا ہے۔</div> : null}
+              {sinceUr && sinceUr !== "آج" ? <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 1.8, marginTop: 4 })}>جو کہ <b style={{ color: "#B5530F" }}>{sinceUr}</b> سے بقایا ہے۔</div> : null}
             </div>
-            <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 2.4, textAlign: "justify", marginTop: 6 })}>
+            <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 1.9, textAlign: "justify", marginTop: 6 })}>
               ہماری سیل نقد (کیش) پر ہوتی ہے، لیکن ہم نے آپ سے تعلق کی وجہ سے یہ رقم ادھار کی تھی، جس کی ادائیگی میں اب بہت زیادہ تاخیر ہو چکی ہے۔
             </div>
-            <div style={Object.assign({}, ur, { fontSize: 14, fontWeight: 700, lineHeight: 2.4, color: "#1F3F8A", textAlign: "center", marginTop: 2 })}>
+            <div style={Object.assign({}, ur, { fontSize: 14, fontWeight: 700, lineHeight: 1.9, color: "#1F3F8A", textAlign: "center", marginTop: 2 })}>
               لہٰذا گزارش ہے کہ ہماری پیمنٹ آج ہی کلیئر فرما دیں۔
             </div>
             <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 2, textAlign: "center" })}>شکریہ</div>
             <div style={{ height: 1, background: "#D9CBA0", margin: "8px 0 4px" }}></div>
-            <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 2.2 })}>
+            <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 1.8 })}>
               <div>منجانب: <b>رئیس بلڈرز، {store}</b></div>
               <div style={{ fontSize: 15, fontWeight: 700, color: "#B0262B" }}>محمد رفیق</div>
               <div>رابطہ: <span style={Object.assign({}, ltr, { fontSize: 13, fontWeight: 700 })}>0341-6106462</span></div>
