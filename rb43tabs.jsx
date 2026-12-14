@@ -6822,7 +6822,7 @@ function rbDueRowsUr(billsIn) {
     var ret = Number(s.returnedTotal) || 0;
     var orig = (Number(s.totalBill) || 0) + ret + disc;
     var dues = Math.max(0, Number(s.dues) || 0);
-    rows.push({ date: s.date, detail: s.isOpening ? "پرانا بقایا" : "بل نمبر " + s.serial + " (" + (s.type === "cash" ? "نقد" : "پیمائشی") + ")", a: orig, bold: true });
+    rows.push({ date: s.date, detail: s.isOpening ? "پرانا بقایا" : "بل نمبر " + s.serial + (s.type === "cash" ? " (نقد)" : ""), a: orig, bold: true });
     var paid = 0;
     pays.forEach(function (py) {
       var amt = Number(py.amount) || 0, d = Number(py.discount) || 0;
@@ -6840,7 +6840,7 @@ function rbDueRowsUr(billsIn) {
 /* Baqaya reminder ki tasveer seedha canvas par khenchi jati hai (html2canvas mote Urdu font ko neeche khiska deta tha) */
 function rbDrawDueImage(p, cb) {
   var W = 360, S = 2, PAD = 16, IN = W - PAD * 2, R = W - PAD;
-  var UF = "'Baloo Bhaijaan 2', 'Noto Naskh Arabic', sans-serif", AF = "Arial, Helvetica, sans-serif";
+  var UF = "'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Noto Naskh Arabic', serif", HF = "'Baloo Bhaijaan 2', 'Noto Naskh Arabic', sans-serif", AF = "Arial, Helvetica, sans-serif";
   var cv = document.createElement("canvas"); cv.width = W * S; cv.height = 2600 * S;
   var c = cv.getContext("2d"); c.scale(S, S); c.textBaseline = "middle";
   function font(sz, wt, fam) { c.font = (wt || 600) + " " + sz + "px " + (fam || UF); }
@@ -6856,13 +6856,13 @@ function rbDrawDueImage(p, cb) {
     c.fillStyle = "#FFFDF6"; c.fillRect(0, 0, W, 2600);
     /* neela patta - card jaisa */
     /* heading chhoti - patla patta (message halka lage) */
-    var ih = 50, bandH = 22 + ih + 30;
+    var ih = 50, bandH = 22 + ih + 34;
     var g = c.createLinearGradient(0, 0, 0, bandH); g.addColorStop(0, "#2BA9EC"); g.addColorStop(1, "#1384CF"); c.fillStyle = g; c.fillRect(0, 0, W, bandH);
-    txt("ایمانداری بہترین حکمت عملی ہے", W / 2, 13, { size: 11, weight: 700, color: "#fff", align: "center" });
+    txt("ایمانداری بہترین حکمت عملی ہے", W / 2, 14, { size: 11, weight: 700, color: "#fff", align: "center" });
     /* "رئیس بلڈرز" khud likha - card jaisa: laal, safed kinara, saaya */
     (function () {
       var ty = 22 + ih / 2 + 2, t = "رئیس بلڈرز";
-      font(38, 800); c.direction = "rtl"; c.textAlign = "center";
+      font(38, 800, HF); c.direction = "rtl"; c.textAlign = "center";
       c.lineJoin = "round"; c.miterLimit = 2;
       c.shadowColor = "rgba(0,0,0,0.45)"; c.shadowBlur = 4; c.shadowOffsetX = 2; c.shadowOffsetY = 3;
       c.strokeStyle = "#fff"; c.lineWidth = 7; c.strokeText(t, W / 2, ty);
@@ -6871,20 +6871,20 @@ function rbDrawDueImage(p, cb) {
       c.fillStyle = rg; c.fillText(t, W / 2, ty);
     })();
     c.shadowColor = "rgba(0,0,0,0.5)"; c.shadowBlur = 2; c.shadowOffsetX = 1; c.shadowOffsetY = 1;
-    txt("✦ جو نام ہے اعتماد کا ✦", W / 2, 22 + ih + 14, { size: 13.5, weight: 700, color: "#FFE34D", align: "center" });
+    txt("✦ جو نام ہے اعتماد کا ✦", W / 2, 22 + ih + 16, { size: 13.5, weight: 700, color: "#FFE34D", align: "center" });
     c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0;
     var y = bandH + 10;
-    c.fillStyle = "#1F3F8A"; rrect(PAD, y, IN, 28, 6); c.fill();
-    txt("یاد دہانی — بقایا رقم", W / 2, y + 14, { size: 14, weight: 700, color: "#fff", align: "center" });
-    y += 44;
+    c.fillStyle = "#1F3F8A"; rrect(PAD, y, IN, 34, 6); c.fill();
+    txt("یاد دہانی — بقایا رقم", W / 2, y + 16, { size: 14, weight: 700, color: "#fff", align: "center" });
+    y += 54;
     txt("رئیس بلڈرز کی طرف سے السلام علیکم!", R, y, { size: 14, weight: 700 });
-    y += 18;
+    y += 22;
     /* naam / bill / date ka dabba */
     var rows = [["نام:", p.name || "-", 15, "#1F3F8A"], ["بل نمبر:", p.billNos || "-", 14, "#222"], ["تاریخ:", rbDate(rbToday()), 13, "#222"]];
-    var bh = rows.length * 27 + 10;
+    var bh = rows.length * 33 + 10;
     c.fillStyle = "#FBF5E3"; rrect(PAD, y, IN, bh, 6); c.fill(); c.strokeStyle = "#D9CBA0"; c.lineWidth = 1; c.stroke();
     rows.forEach(function (r, i) {
-      var yy = y + 18 + i * 27;
+      var yy = y + 21 + i * 33;
       var lw = txt(r[0], R - 10, yy, { size: 13.5, weight: 600 });
       var mx = IN - 30 - lw, z = fit(r[1], mx, r[2], 700, AF);
       txt(r[1], R - 16 - lw, yy, { size: z, weight: 700, fam: AF, color: r[3], ltr: true, align: "right" });
@@ -6903,51 +6903,51 @@ function rbDrawDueImage(p, cb) {
       var segs = [["جو کہ ", "#222"], [p.sinceUr, "#B5530F"], [" سے بقایا ہے۔", "#222"]];
       font(13.5, 700); var tot = 0; segs.forEach(function (sg) { tot += tw(sg[0]); });
       var x = W / 2 + tot / 2; segs.forEach(function (sg) { x -= txt(sg[0], x, y, { size: 13.5, weight: 700, color: sg[1] }); });
-      y += 28;
+      y += 34;
     }
     /* khate ki tafseel */
     var lines = p.lines || [];
     if (lines.length) {
       y += 4;
       txt("آپ کے کھاتے کی تفصیل", R, y, { size: 14, weight: 700, color: "#1F3F8A" });
-      y += 16;
+      y += 22;
       var cw = [64, 0, 56, 50, 56]; cw[1] = IN - cw[0] - cw[2] - cw[3] - cw[4];
       var cx = [], xx = R; cw.forEach(function (w) { cx.push(xx); xx -= w; });
       function cellBox(i, yy, h, fill) { c.fillStyle = fill; c.fillRect(cx[i] - cw[i], yy, cw[i], h); c.strokeStyle = "#D9CBA0"; c.lineWidth = 1; c.strokeRect(cx[i] - cw[i], yy, cw[i], h); }
-      var heads = ["تاریخ", "تفصیل", "بل رقم", "ادا کیے", "بقایا"];
-      heads.forEach(function (h, i) { cellBox(i, y, 26, "#1384CF"); txt(h, cx[i] - cw[i] / 2, y + 13, { size: 11.5, weight: 700, color: "#fff", align: "center" }); });
-      y += 26;
+      var heads = ["تاریخ", "تفصیل", "کل بل", "وصول", "بقایا"];
+      heads.forEach(function (h, i) { cellBox(i, y, 32, "#1384CF"); txt(h, cx[i] - cw[i] / 2, y + 15, { size: 11.5, weight: 700, color: "#fff", align: "center" }); });
+      y += 32;
       lines.forEach(function (l) {
         var bg = l.bold ? "#FBF5E3" : "#fff";
-        for (var i = 0; i < 5; i++) cellBox(i, y, 24, bg);
-        var m = y + 12;
+        for (var i = 0; i < 5; i++) cellBox(i, y, 30, bg);
+        var m = y + 15;
         txt(rbDate(l.date), cx[0] - cw[0] / 2, m, { size: fit(rbDate(l.date), cw[0] - 6, 10, 400, AF), weight: 400, fam: AF, ltr: true, align: "center" });
-        txt(l.detail, cx[1] - 4, m + 1, { size: fit(l.detail, cw[1] - 8, 11, l.bold ? 700 : 600), weight: l.bold ? 700 : 600 });
+        txt(l.detail, cx[1] - 4, m - 1, { size: fit(l.detail, cw[1] - 8, 11, l.bold ? 700 : 600), weight: l.bold ? 700 : 600 });
         if (l.a) txt(rbMoney(l.a), cx[2] - cw[2] / 2, m, { size: 10.5, weight: 700, fam: AF, ltr: true, align: "center" });
         if (l.b) txt(rbMoney(l.b), cx[3] - cw[3] / 2, m, { size: 10.5, weight: 700, fam: AF, ltr: true, align: "center", color: "#1E7A3C" });
         txt(rbMoney(Math.abs(l.bal)), cx[4] - cw[4] / 2, m, { size: 10.5, weight: 700, fam: AF, ltr: true, align: "center", color: l.bal > 0 ? "#C0262D" : "#1E7A3C" });
-        y += 24;
+        y += 30;
       });
-      c.fillStyle = "#FDECEA"; c.fillRect(PAD, y, IN, 26); c.strokeStyle = "#D9CBA0"; c.strokeRect(PAD, y, IN, 26); c.strokeRect(cx[4] - cw[4], y, cw[4], 26);
-      txt("کل بقایا", cx[0] - 6, y + 13, { size: 12.5, weight: 700 });
-      txt(rbMoney(lines[lines.length - 1].bal), cx[4] - cw[4] / 2, y + 13, { size: 12, weight: 800, fam: AF, ltr: true, align: "center", color: "#C0262D" });
-      y += 26 + 18;
+      c.fillStyle = "#FDECEA"; c.fillRect(PAD, y, IN, 32); c.strokeStyle = "#D9CBA0"; c.strokeRect(PAD, y, IN, 32); c.strokeRect(cx[4] - cw[4], y, cw[4], 32);
+      txt("کل بقایا", cx[0] - 6, y + 14, { size: 12.5, weight: 700 });
+      txt(rbMoney(lines[lines.length - 1].bal), cx[4] - cw[4] / 2, y + 16, { size: 12, weight: 800, fam: AF, ltr: true, align: "center", color: "#C0262D" });
+      y += 32 + 24;
     }
     /* guzarish */
-    wrap("ہماری سیل نقد (کیش) پر ہوتی ہے، لیکن ہم نے آپ سے تعلق کی وجہ سے یہ رقم ادھار کی تھی، جس کی ادائیگی میں اب بہت زیادہ تاخیر ہو چکی ہے۔", IN, 13.5, 600).forEach(function (ln) { txt(ln, R, y, { size: 13.5, weight: 600 }); y += 26; });
+    wrap("ہماری سیل نقد (کیش) پر ہوتی ہے، لیکن ہم نے آپ سے تعلق کی وجہ سے یہ رقم ادھار کی تھی، جس کی ادائیگی میں اب بہت زیادہ تاخیر ہو چکی ہے۔", IN, 13.5, 600).forEach(function (ln) { txt(ln, R, y, { size: 13.5, weight: 600 }); y += 33; });
     y += 4;
-    wrap("لہٰذا گزارش ہے کہ ہماری پیمنٹ آج ہی کلیئر فرما دیں۔", IN, 14.5, 700).forEach(function (ln) { txt(ln, W / 2, y, { size: 14.5, weight: 700, color: "#1F3F8A", align: "center" }); y += 28; });
+    wrap("لہٰذا گزارش ہے کہ ہماری پیمنٹ آج ہی کلیئر فرما دیں۔", IN, 14.5, 700).forEach(function (ln) { txt(ln, W / 2, y, { size: 14.5, weight: 700, color: "#1F3F8A", align: "center" }); y += 36; });
     y += 2;
     txt("شکریہ", W / 2, y, { size: 13.5, weight: 600, align: "center" });
-    y += 20;
+    y += 24;
     c.fillStyle = "#D9CBA0"; c.fillRect(PAD, y, IN, 1);
-    y += 20;
+    y += 24;
     var ft = rbDueFooterUr();
     txt(ft.branch, R, y, { size: 13.5, weight: 700 });
-    y += 28;
+    y += 34;
     var ww = txt(ft.who, R, y, { size: 15.5, weight: 700, color: "#B0262B" });
     txt(ft.mob, R - ww - 10, y + 1, { size: 14, weight: 700, fam: AF, ltr: true, align: "right" });
-    y += 26;
+    y += 30;
     /* kinara aur kaat */
     var H = Math.ceil(y);
     var out = document.createElement("canvas"); out.width = W * S; out.height = H * S;
@@ -6978,7 +6978,7 @@ function RbDueNotice(p) {
         }, "image/png");
       });
     }
-    var fl = document.fonts && document.fonts.load ? Promise.all(["600 16px 'Baloo Bhaijaan 2'", "700 16px 'Baloo Bhaijaan 2'", "800 16px 'Baloo Bhaijaan 2'", "600 16px 'Noto Naskh Arabic'"].map(function (f) { return document.fonts.load(f, "رئیس").catch(function () {}); })) : null;
+    var fl = document.fonts && document.fonts.load ? Promise.all(["600 16px 'Baloo Bhaijaan 2'", "700 16px 'Baloo Bhaijaan 2'", "800 16px 'Baloo Bhaijaan 2'", "600 16px 'Noto Naskh Arabic'", "500 16px 'Noto Nastaliq Urdu'", "700 16px 'Noto Nastaliq Urdu'"].map(function (f) { return document.fonts.load(f, "رئیس").catch(function () {}); })) : null;
     if (fl) fl.then(make, make); else make();
     return function () { dead = true; };
   }, []);
