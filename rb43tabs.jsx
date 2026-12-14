@@ -6798,6 +6798,83 @@ function rbSendReminder(how, mobile, msg) {
   var url = how === "sms" ? "sms:" + String(mobile || "").replace(/[^\d+]/g, "") + "?body=" + encodeURIComponent(msg) : "https://wa.me/" + rbWaNum(mobile) + "?text=" + encodeURIComponent(msg);
   if (how === "sms") window.location.href = url; else window.open(url, "_blank");
 }
+/* Baqaya yaad-dahani - Urdu mein bill jaisa ek safha (tasveer), WhatsApp par bhejne ke liye */
+function rbSinceUr(txt) {
+  if (!txt) return "";
+  if (txt === "Aaj") return "آج";
+  var parts = [], re = /(\d+)\s+(saal|mahina|mahine|din)/g, m;
+  while ((m = re.exec(txt))) parts.push(m[1] + " " + (m[2] === "saal" ? "سال" : (m[2] === "din" ? "دن" : "ماہ")));
+  if (parts.length <= 1) return parts.join("");
+  return parts.slice(0, -1).join("، ") + " اور " + parts[parts.length - 1];
+}
+function RbDueNotice(p) {
+  rbUseBack(true, p.onClose);
+  var a = React.useState(""), msg = a[0], setMsg = a[1];
+  var idRef = React.useRef("rbdn" + rbUid());
+  var bills = p.bills || [];
+  var billNos = bills.map(function (x) { return x.isOpening ? "پرانا بقایا" : String(x.serial); }).join("، ");
+  var sinceUr = rbSinceUr(p.since);
+  var store = rbStoreName() === "Rangpur" ? "رنگپور اسٹور" : "ہمت اسٹور";
+  var ur = { fontFamily: "'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif", direction: "rtl", letterSpacing: 0 };
+  var ltr = { direction: "ltr", unicodeBidi: "isolate", fontFamily: "Arial, Helvetica, sans-serif" };
+  function send() {
+    var el = document.getElementById(idRef.current); if (!el) return;
+    rbShareNode(el, "baqaya-" + String(p.name || "customer").replace(/[^\w]+/g, "-") + ".png", "", p.mobile, function (k) { setMsg(k === "busy" ? "Tasveer ban rahi hai..." : (k === "fail" ? "Tasveer nahi bani - dobara try karein" : "")); });
+  }
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 9800, overflowY: "auto" }}>
+      <div style={{ maxWidth: 420, margin: "0 auto", minHeight: "100vh", padding: "12px 8px", background: TC.appBg }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10 }}>
+          <button onClick={p.onClose} style={{ background: "none", border: "none", color: TC.cream, fontSize: 13, cursor: "pointer", padding: 0 }}>&#8592; Wapas</button>
+          <button onClick={send} style={{ padding: "9px 14px", borderRadius: 8, border: "none", background: "#1FA855", color: "#fff", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>WhatsApp par bhejein</button>
+        </div>
+        {msg ? <div style={{ textAlign: "center", color: TC.cream, fontSize: 12, marginBottom: 8 }}>{msg}</div> : null}
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <div id={idRef.current} dir="rtl" style={{ width: 360, background: "#FFFDF6", border: "2px solid #9A6A12", borderRadius: 10, padding: "14px 16px 16px", boxSizing: "border-box", color: "#222", whiteSpace: "normal", textAlign: "right", direction: "rtl" }}>
+            <div style={Object.assign({}, ur, { textAlign: "center", fontSize: 28, fontWeight: 700, color: "#B0262B", lineHeight: 1.9 })}>رئیس بلڈرز</div>
+            <div style={Object.assign({}, ur, { textAlign: "center", fontSize: 13, color: "#9A6A12", lineHeight: 1.9, marginTop: -6 })}>&#10022; جو نام ہے اعتماد کا &#10022;</div>
+            <div style={{ height: 2, background: "linear-gradient(90deg, transparent, #9A6A12, transparent)", margin: "8px 0 10px" }}></div>
+            <div style={Object.assign({}, ur, { textAlign: "center", fontSize: 15, fontWeight: 700, color: "#fff", background: "#1F3F8A", borderRadius: 6, lineHeight: 2, padding: "0 8px" })}>یاد دہانی — بقایا رقم</div>
+            <div style={Object.assign({}, ur, { fontSize: 14, lineHeight: 2.2, marginTop: 8 })}>رئیس بلڈرز کی طرف سے <b>السلام علیکم!</b></div>
+            <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 2.3, border: "1px solid #D9CBA0", borderRadius: 6, padding: "2px 10px", background: "#FBF5E3" })}>
+              <div>نام: <b style={Object.assign({}, ltr, { fontSize: 15, color: "#1F3F8A" })}>{p.name || "-"}</b></div>
+              <div>بل نمبر: <b style={Object.assign({}, ltr, { fontSize: 14 })}>{billNos || "-"}</b></div>
+              <div>تاریخ: <span style={Object.assign({}, ltr, { fontSize: 13 })}>{rbDate(rbToday())}</span></div>
+            </div>
+            <div style={{ textAlign: "center", margin: "10px 0 2px" }}>
+              <div style={Object.assign({}, ur, { fontSize: 14, lineHeight: 2 })}>آپ کا بقایا مبلغ</div>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 10, direction: "rtl", border: "2px solid #B0262B", borderRadius: 8, padding: "2px 16px", background: "#FDECEA" }}>
+                <span style={Object.assign({}, ltr, { fontSize: 24, fontWeight: 800, color: "#B0262B" })}>{rbMoney(p.baqi)}</span>
+                <span style={Object.assign({}, ur, { fontSize: 15, fontWeight: 700, color: "#B0262B", lineHeight: 2 })}>روپے</span>
+              </div>
+              {sinceUr && sinceUr !== "آج" ? <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 2.2, marginTop: 4 })}>جو کہ <b style={{ color: "#B5530F" }}>{sinceUr}</b> سے بقایا ہے۔</div> : null}
+            </div>
+            <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 2.4, textAlign: "justify", marginTop: 6 })}>
+              ہماری سیل نقد (کیش) پر ہوتی ہے، لیکن ہم نے آپ سے تعلق کی وجہ سے یہ رقم ادھار کی تھی، جس کی ادائیگی میں اب بہت زیادہ تاخیر ہو چکی ہے۔
+            </div>
+            <div style={Object.assign({}, ur, { fontSize: 14, fontWeight: 700, lineHeight: 2.4, color: "#1F3F8A", textAlign: "center", marginTop: 2 })}>
+              لہٰذا گزارش ہے کہ ہماری پیمنٹ آج ہی کلیئر فرما دیں۔
+            </div>
+            <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 2, textAlign: "center" })}>شکریہ</div>
+            <div style={{ height: 1, background: "#D9CBA0", margin: "8px 0 4px" }}></div>
+            <div style={Object.assign({}, ur, { fontSize: 13.5, lineHeight: 2.2 })}>
+              <div>منجانب: <b>رئیس بلڈرز، {store}</b></div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: "#B0262B" }}>محمد رفیق</div>
+              <div>رابطہ: <span style={Object.assign({}, ltr, { fontSize: 13, fontWeight: 700 })}>0341-6106462</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+function RbDueNoticeBtn(p) {
+  var a = React.useState(false), open = a[0], setOpen = a[1];
+  return <React.Fragment>
+    <button onClick={function () { setOpen(true); }} title="WhatsApp par reminder" style={p.style}>{p.children}</button>
+    {open ? <RbDueNotice name={p.name} mobile={p.mobile} bills={p.bills} baqi={p.baqi} since={p.since} onClose={function () { setOpen(false); }} /> : null}
+  </React.Fragment>;
+}
 function RbReminderBtns(p) {
   if (!p.mobile) return null;
   /* chhote khali (outline) icon - Call aur WhatsApp; SMS hata diya */
@@ -6806,9 +6883,9 @@ function RbReminderBtns(p) {
     <a href={"tel:" + String(p.mobile).replace(/[^\d+]/g, "")} title="Call karein" style={ib}>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1F3F8A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
     </a>
-    <button onClick={function () { rbSendReminder("wa", p.mobile, p.msg); }} title="WhatsApp par reminder" style={ib}>
+    <RbDueNoticeBtn name={p.name} mobile={p.mobile} bills={p.bills} baqi={p.baqi} since={p.since} style={ib}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1FA855" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 20.5l1.4-4.1A8.6 8.6 0 1 1 8.2 19.3z"/><path d="M9.2 8.3c-.4 2.9 3.4 6.8 6.5 6.5l.9-1.3-1.9-1.1-.9.8c-1.1-.5-2-1.4-2.5-2.5l.8-.9-1.1-1.9z"/></svg>
-    </button>
+    </RbDueNoticeBtn>
   </span>;
 }
 /* Baqaya: ek customer ke sab baqaya bill ka tafseeli ledger - bill, wasooli, riayat, wapsi aur chalta baqi; aakhir mein kul baqaya */
@@ -6875,7 +6952,7 @@ function RbCustBaqayaLedger(p) {
         </div>
         {p.mobile ? (
           <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
-            <button onClick={function () { rbSendReminder("wa", p.mobile, rbReminderMsg(p.name, bills, kul, bills.length ? rbSinceTxt(bills[0].date) : "")); }} style={{ flex: 1, padding: "9px 8px", borderRadius: 8, border: "none", background: "#1FA855", color: "#fff", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>WhatsApp reminder bhejein</button>
+            <RbDueNoticeBtn name={p.name} mobile={p.mobile} bills={bills} baqi={kul} since={bills.length ? rbSinceTxt(bills[0].date) : ""} style={{ flex: 1, padding: "9px 8px", borderRadius: 8, border: "none", background: "#1FA855", color: "#fff", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>WhatsApp reminder bhejein</RbDueNoticeBtn>
           </div>
         ) : null}
         {p.onBaqi ? (
@@ -7084,7 +7161,7 @@ function RbBillWasooliLedger(p) {
                   <td style={Object.assign({}, c1, { textAlign: "center", padding: "1px 2px", verticalAlign: "top" })}>
                     {mob ? <div style={{ fontSize: 9.5, fontWeight: 700, color: "#1F3F8A" }}>{mob}</div> : null}
                     <span data-supfix="1" style={{ display: "inline-flex", alignItems: "center", verticalAlign: "middle" }}>
-                      <RbReminderBtns mobile={mob} msg={rbReminderMsg(r.s.customerName, r.list, r.baqi, since)} />
+                      <RbReminderBtns mobile={mob} name={r.s.customerName} bills={r.list} baqi={r.baqi} since={since} />
                       {p.onMobile ? (mob
                         ? <button onClick={function () { askMobile(r.s); }} title={"Number: " + mob + " - badlein"} style={{ width: 16, height: 16, padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#6B6455" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
                         : <button onClick={function () { askMobile(r.s); }} style={{ padding: "0 4px", borderRadius: 4, border: "1px solid #2A4FC9", background: "#E8EEFF", color: "#2A4FC9", fontSize: 8.5, fontWeight: 700, cursor: "pointer", lineHeight: 1.4 }}>+ No</button>) : null}
@@ -7127,7 +7204,7 @@ function RbBillWasooliLedger(p) {
                   {bq ? <td style={Object.assign({}, cell, { color: "#1F3F8A", fontWeight: 700, fontSize: 10, textAlign: "center" })}>
                     <div>{mobOf(r.s) || "-"}</div>
                     <div data-supfix="1" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 1, height: 17 }}>
-                      <RbReminderBtns mobile={mobOf(r.s)} msg={rbReminderMsg(r.s.customerName, r.list, r.baqi, rbSinceTxt(r.first))} />
+                      <RbReminderBtns mobile={mobOf(r.s)} name={r.s.customerName} bills={r.list} baqi={r.baqi} since={rbSinceTxt(r.first)} />
                       {p.onMobile ? (mobOf(r.s)
                         ? <button onClick={function () { askMobile(r.s); }} title="Number badlein" style={{ width: 18, height: 17, padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6B6455" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
                         : <button onClick={function () { askMobile(r.s); }} style={{ padding: "1px 5px", borderRadius: 4, border: "1px solid #2A4FC9", background: "#E8EEFF", color: "#2A4FC9", fontSize: 9, fontWeight: 700, cursor: "pointer" }}>+ Number</button>) : null}
