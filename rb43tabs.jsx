@@ -6834,24 +6834,50 @@ function rbDueRowsUr(billsIn) {
 }
 function RbDueNotice(p) {
   rbUseBack(true, p.onClose);
-  var a = React.useState(""), msg = a[0], setMsg = a[1];
+  var a = React.useState("Tasveer tayyar ho rahi hai..."), msg = a[0], setMsg = a[1];
+  var f = React.useState(null), file = f[0], setFile = f[1];
   var idRef = React.useRef("rbdn" + rbUid());
+  var fname = "baqaya-" + String(p.name || "customer").replace(/[^\w]+/g, "-") + ".png";
+  /* safha khulte hi tasveer pehle se bana lein - taake Send dabate hi foran Share khule (der se phone Share rok deta hai) */
+  React.useEffect(function () {
+    var dead = false;
+    function make() {
+      var el = document.getElementById(idRef.current);
+      if (!el || !window.html2canvas) { setMsg(""); return; }
+      window.html2canvas(el, { backgroundColor: "#FFFDF6", scale: 2, useCORS: true, logging: false, onclone: function (doc) { try { Array.prototype.forEach.call(doc.querySelectorAll("[dir=rtl]"), function (n) { n.style.letterSpacing = "0px"; }); } catch (e) {} } }).then(function (canvas) {
+        canvas.toBlob(function (blob) {
+          if (dead) return;
+          if (!blob) { setMsg(""); return; }
+          try { setFile(new File([blob], fname, { type: "image/png" })); } catch (e) { setFile(blob); }
+          setMsg("");
+        }, "image/png");
+      }).catch(function () { if (!dead) setMsg(""); });
+    }
+    var go = function () { setTimeout(make, 350); };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
+    return function () { dead = true; };
+  }, []);
   var bills = p.bills || [];
   var billNos = bills.map(function (x) { return x.isOpening ? "پرانا بقایا" : String(x.serial); }).join("، ");
   var sinceUr = rbSinceUr(p.since);
   var store = rbStoreName() === "Rangpur" ? "رنگپور اسٹور" : "ہمت اسٹور";
   var ur = { fontFamily: "'Baloo Bhaijaan 2', 'Noto Naskh Arabic', serif", fontWeight: 600, direction: "rtl", letterSpacing: 0 }; /* card jaisa mota gol khat */
   var ltr = { direction: "ltr", unicodeBidi: "isolate", fontFamily: "Arial, Helvetica, sans-serif" };
+  function textSend() { rbSendReminder("wa", p.mobile, rbDueTextUr(p.name, p.bills, p.baqi, p.since)); }
   function send() {
-    var el = document.getElementById(idRef.current); if (!el) return;
-    rbShareNode(el, "baqaya-" + String(p.name || "customer").replace(/[^\w]+/g, "-") + ".png", "", p.mobile, function (k) { setMsg(k === "busy" ? "Tasveer ban rahi hai..." : (k === "fail" ? "Tasveer nahi bani - dobara try karein" : "")); });
+    if (file && typeof File !== "undefined" && file instanceof File && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).catch(function (e) { if (!e || e.name !== "AbortError") textSend(); });
+      return;
+    }
+    if (file) { try { var u = URL.createObjectURL(file), aa = document.createElement("a"); aa.href = u; aa.download = fname; document.body.appendChild(aa); aa.click(); document.body.removeChild(aa); setTimeout(function () { URL.revokeObjectURL(u); }, 5000); } catch (e) {} }
+    textSend();
   }
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 9800, overflowY: "auto" }}>
       <div style={{ maxWidth: 420, margin: "0 auto", minHeight: "100vh", padding: "12px 8px", background: TC.appBg }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10 }}>
           <button onClick={p.onClose} style={{ background: "none", border: "none", color: TC.cream, fontSize: 13, cursor: "pointer", padding: 0 }}>&#8592; Wapas</button>
-          <button onClick={send} style={{ padding: "9px 14px", borderRadius: 8, border: "none", background: "#1FA855", color: "#fff", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>WhatsApp par bhejein</button>
+          <button onClick={send} disabled={!!msg} style={{ padding: "9px 14px", borderRadius: 8, border: "none", background: "#1FA855", color: "#fff", fontSize: 13, fontWeight: 700, cursor: msg ? "default" : "pointer", opacity: msg ? 0.6 : 1 }}>WhatsApp par bhejein</button>
         </div>
         {msg ? <div style={{ textAlign: "center", color: TC.cream, fontSize: 12, marginBottom: 8 }}>{msg}</div> : null}
         <div style={{ display: "flex", justifyContent: "center" }}>
@@ -6962,7 +6988,11 @@ function rbDueTextUr(name, bills, baqi, since) {
   return L.join("\n");
 }
 function RbDueNoticeBtn(p) {
-  return <button onClick={function () { rbSendReminder("wa", p.mobile, rbDueTextUr(p.name, p.bills, p.baqi, p.since)); }} title="WhatsApp par reminder" style={p.style}>{p.children}</button>;
+  var a = React.useState(false), open = a[0], setOpen = a[1];
+  return <React.Fragment>
+    <button onClick={function () { setOpen(true); }} title="WhatsApp par reminder" style={p.style}>{p.children}</button>
+    {open ? <RbDueNotice name={p.name} mobile={p.mobile} bills={p.bills} baqi={p.baqi} since={p.since} onClose={function () { setOpen(false); }} /> : null}
+  </React.Fragment>;
 }
 function RbReminderBtns(p) {
   if (!p.mobile) return null;
