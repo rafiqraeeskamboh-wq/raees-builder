@@ -6119,15 +6119,21 @@ function RbLabourDayLedger(p) {
   lines.forEach(function (l, i) { if (curIdx < 0 && !l.week && l.date && curWkFrom && rbWeekOf(l.date).from === curWkFrom) curIdx = i; });
   var cwRef = React.useRef(null);
   React.useEffect(function () {
-    var tm = setTimeout(function () {
+    /* app mein smooth scroll laga hai - us se do scroll aapas mein kat jate the; is liye seedha (bina aahista) usi jagah le jate hain */
+    var placed = -1;
+    function go(again) {
       var el = cwRef.current; if (!el) return;
       try {
-        el.scrollIntoView({ block: "start" });
-        if (p.inline) window.scrollBy(0, -70);
-        else { var par = el.closest("[data-rbll-scroll]"); if (par) par.scrollTop = Math.max(0, par.scrollTop - 60); }
+        var de = document.documentElement, old = de.style.scrollBehavior; de.style.scrollBehavior = "auto";
+        var par = p.inline ? null : el.closest("[data-rbll-scroll]");
+        if (par) { if (!again || par.scrollTop === placed) { par.scrollTop = Math.max(0, par.scrollTop + el.getBoundingClientRect().top - par.getBoundingClientRect().top - 60); placed = par.scrollTop; } }
+        else if (!again || Math.abs(window.pageYOffset - placed) < 3) { window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - 70)); placed = window.pageYOffset; }
+        de.style.scrollBehavior = old;
       } catch (e) {}
-    }, 350);
-    return function () { clearTimeout(tm); };
+    }
+    var t1 = setTimeout(function () { go(false); }, 400);
+    var t2 = setTimeout(function () { go(true); }, 1200); /* font / tasveer der se aaye to dobara theek jagah (agar banda ne khud scroll na kiya ho) */
+    return function () { clearTimeout(t1); clearTimeout(t2); };
   }, [lb.id]);
   var idRef = React.useRef("rbll" + rbUid());
   function printIt() {
