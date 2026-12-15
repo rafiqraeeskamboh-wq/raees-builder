@@ -783,15 +783,63 @@ function rbUrduToEn(s) {
   var en = s.replace(/[،؛؟۔]/g, " ").split(/\s+/).map(rbUrWord).filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
   rbUrEnCache[s] = en; return en;
 }
-/* list ke liye naam: English pehle (sab naam ek seedh mein), saath chhota Urdu naam - har line ki unchai barabar */
+/* ---------- English naam ke saath Urdu naam (ulta) ----------
+   Bill par naam English mein likha ho (jaise Akram) to list mein saath اکرم bhi aaye. Sirf dikhane ke liye. */
+var RB_EN_UR = (function () {
+  var m = {};
+  Object.keys(RB_UR_NAMES).forEach(function (u) { var e = String(RB_UR_NAMES[u]).toLowerCase(); if (e.indexOf(" ") < 0 && !m[e]) m[e] = u; });
+  var extra = "muhammad,mohammad,mohammed,muhammed,mohd,muhamad,mohamad,mhd,md:محمد|ahmed,ahmad:احمد|hussain,husain,hussein,hussnain:حسین|hassan,hasan:حسن|rehman,rahman,rehmaan:رحمان|chaudhry,chaudhary,chaudhri,choudhary,chohdry,ch:چوہدری|yousaf,yousuf,yusuf,yosaf:یوسف|younas,younis,yunus,yunas:یونس|fayaz,fayyaz,faiyaz:فیاض|rafiq,rafique,rafeeq:رفیق|mehboob,mahboob:محبوب|ramzan,ramazan,ramzaan:رمضان|usman,osman,usmaan:عثمان|umar,umer,omar:عمر|nazir,nazeer:نذیر|bashir,basheer:بشیر|saleem,salim:سلیم|naeem,naim:نعیم|jutt,jatt,jut:جٹ|sb,sahib,saab,sahab,sab:صاحب|bhai,bhae:بھائی|haji,hajji:حاجی|mehar,mehr,meher:مہر|raees,rais,raes:رئیس|ali,aly:علی|aslam,aslum:اسلم|akram,ikram:اکرم|imran,imraan:عمران|irfan,irfaan:عرفان|zeeshan,zishan:ذیشان|shahzad,shehzad:شہزاد|shahbaz,shehbaz:شہباز|abbas,abass:عباس|ghulam,gulam:غلام|rasool,rasul:رسول|nawaz,niwaz:نواز|iqbal,ikbal:اقبال|ishaq,ishaque:اسحاق|ijaz,ejaz,aijaz:اعجاز|ilyas,ilyaas:الیاس|ismail,ismaeel:اسماعیل|ibrahim,ibraheem:ابراہیم|siddique,siddiq,sadiq:صدیق|tariq,tarik:طارق|tahir,tahar:طاہر|zahid,zahid:زاہد|waseem,wasim:وسیم|naveed,navid:نوید|nadeem,nadim:ندیم|kareem,karim:کریم|majeed,majid:مجید|hameed,hamid:حمید|rasheed,rashid:رشید|jameel,jamil:جمیل|khalil,khaleel:خلیل|shakeel,shakil:شکیل|sohail,suhail:سہیل|qaiser,qaisar,kaiser:قیصر|qasim,kasim:قاسم|qadir,qadeer:قادر|asghar,asgar:اصغر|akbar,akber:اکبر|anwar,anwer:انور|arshad,arshed:ارشد|ashraf,ashref:اشرف|asif,aasif:آصف|aftab,aaftab:آفتاب|amir,aamir:عامر|arif,aarif:عارف|azam,azim:اعظم|mustafa,mustufa:مصطفی|murtaza,murtuza:مرتضی|zulfiqar,zulfikar:ذوالفقار|thekedar,thekidar,theekedar,thekadar,contractor:ٹھیکیدار|master,mstr:ماسٹر|doctor,dr:ڈاکٹر|engineer,engr:انجینئر|mistri,mistry:مستری|colony:کالونی|school:سکول|masjid,mosque:مسجد|hotel:ہوٹل|chak:چک|number,no:نمبر|road:روڈ|chowk,chok:چوک|adda,ada:اڈا|bazar,bazaar:بازار|wala,wala:والا|wale:والے|abdul:عبد|ullah,ulla,ulah:اللہ|uddin,udin,ud-din:الدین|bin:بن|walad,s/o:ولد|allah,alla:اللہ|ditta,data:دتہ|yar,yaar:یار|baksh,bakhsh,bux,bakhash:بخش|din,deen,dien:دین|noor,nur:نور|gul,gull:گل|khan,kahn:خان|malik,malick:ملک|mian,mia,miyan:میاں|rana:رانا|shah:شاہ|sher,shair:شیر|syed,sayed,said:سید|sheikh,shaikh,shekh:شیخ|hafiz,hafeez:حافظ|qari:قاری|molvi,maulvi,molvi:مولوی|maulana,molana:مولانا|kamboh,kambo:کمبوہ|bhatti,bhati:بھٹی|baloch,balouch:بلوچ|arain,araeen:ارائیں|rajput:راجپوت|awan:اعوان|gujjar,gujar:گجر|sajjad,sajad:سجاد|sajid,saajid:ساجد|riaz,riyaz:ریاض|fiaz,fyaz:فیاض|tufail,tofail:طفیل|zafar,zafer:ظفر|zia,ziya:ضیاء|himmat,himat:ہمت|rangpur,rangpoor:رنگپور|layyah,layya,leiah:لیہ|mehmood,mahmood,mahmud,mehmud:محمود|m:محمد";
+  extra.split("|").forEach(function (g) { var i = g.lastIndexOf(":"); var u = g.slice(i + 1); g.slice(0, i).split(",").forEach(function (e) { m[e] = u; }); });
+  return m;
+})();
+function rbEnWordGuess(w) {
+  /* lughat mein na ho to huroof se andaza */
+  var D = [["kh", "خ"], ["gh", "غ"], ["sh", "ش"], ["ch", "چ"], ["th", "تھ"], ["ph", "پھ"], ["bh", "بھ"], ["dh", "دھ"], ["jh", "جھ"], ["kk", "ک"], ["zh", "ژ"], ["aa", "ا"], ["ee", "ی"], ["oo", "و"], ["ou", "و"], ["ai", "ے"], ["ay", "ے"]];
+  var C = { b: "ب", p: "پ", t: "ت", j: "ج", d: "د", r: "ر", z: "ز", s: "س", f: "ف", q: "ق", k: "ک", g: "گ", l: "ل", m: "م", n: "ن", w: "و", v: "و", y: "ی", h: "ہ", x: "کس", c: "ک" };
+  var out = "", i = 0, n = w.length, isV = function (c) { return "aeiou".indexOf(c) >= 0; };
+  while (i < n) {
+    var two = w.substr(i, 2), hit = null;
+    for (var k = 0; k < D.length; k++) if (D[k][0] === two) { hit = D[k][1]; break; }
+    if (hit) { if (i === 0 && "اےیو".indexOf(hit) >= 0) out += (hit === "ا" ? "آ" : "ا" + hit); else out += hit; i += 2; continue; }
+    var c = w[i], first = i === 0, end = i === n - 1;
+    if (c === w[i + 1] && !isV(c)) { i++; continue; } /* dohra harf ek dafa */
+    if (isV(c)) {
+      if (first) out += c === "o" || c === "u" ? "ا" : c === "e" ? "ای" : "ا";
+      else if (end) out += c === "a" ? "ا" : c === "e" ? "ے" : c === "i" || c === "y" ? "ی" : "و";
+      else if (c === "o" || c === "u") out += "و";
+      else if (c === "a" && !isV(w[i + 1] || "") && i + 2 === n) out += "ا"; /* aakhri hissa: Kamran -> کمران */
+      i++; continue;
+    }
+    if (c === "h" && end && out) { out += "ہ"; i++; continue; }
+    out += C[c] || (/[0-9]/.test(c) ? c : ""); i++;
+  }
+  return out;
+}
+var rbEnUrCache = {};
+function rbEnToUrdu(s) {
+  s = String(s || ""); if (rbHasUrdu(s) || !/[a-z]/i.test(s)) return "";
+  if (rbEnUrCache[s] != null) return rbEnUrCache[s];
+  var ws = s.toLowerCase().replace(/[^a-z0-9\/\-\s]/g, " ").split(/\s+/).filter(Boolean), out = [];
+  for (var i = 0; i < ws.length; i++) {
+    var w = ws[i], u = RB_EN_UR[w];
+    if (w === "abdul" && ws[i + 1]) { var nx = RB_EN_UR[ws[i + 1]] || rbEnWordGuess(ws[i + 1]); out.push("عبدال" + nx); i++; continue; }
+    if (!u && /^[0-9\/\-]+$/.test(w)) u = w;
+    if (!u && w.length > 3 && /ullah$/.test(w)) u = (RB_EN_UR[w.slice(0, -5)] || rbEnWordGuess(w.slice(0, -5))) + "اللہ";
+    out.push(u || rbEnWordGuess(w));
+  }
+  var ur = out.filter(Boolean).join(" ");
+  rbEnUrCache[s] = ur; return ur;
+}
+/* list ke liye naam: English pehle (sab naam ek seedh mein), saath chhota Urdu naam - har line ki unchai barabar.
+   Urdu mein likha ho to English saath aaye; English mein likha ho to Urdu saath aaye. */
 function RbNaam(p) {
-  var s = String(p.name || "-"), sz = p.size || 10;
-  if (!rbHasUrdu(s)) return <span style={{ textDecoration: p.underline ? "underline" : "none" }}>{s}</span>;
-  var en = rbUrduToEn(s);
+  var s = String(p.name || "-"), sz = p.size || 10, ur = rbHasUrdu(s);
+  var en = ur ? rbUrduToEn(s) : s;
+  var urTxt = ur ? s : rbEnToUrdu(s);
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 5, whiteSpace: "nowrap", verticalAlign: "middle", maxWidth: "100%" }}>
       {en ? <span style={{ overflow: "hidden", textOverflow: "ellipsis", textDecoration: p.underline ? "underline" : "none" }}>{en}</span> : null}
-      <span dir="rtl" style={{ display: "inline-block", fontFamily: "'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Noto Naskh Arabic', serif", fontSize: sz * 0.92, fontWeight: 600, lineHeight: 2, height: sz * 1.84, overflow: "hidden", textDecoration: "none", color: p.urColor || "#555", letterSpacing: 0, flexShrink: 0 }}>{s}</span>
+      {urTxt ? <span dir="rtl" style={{ display: "inline-block", fontFamily: "'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Noto Naskh Arabic', serif", fontSize: sz * 0.92, fontWeight: 600, lineHeight: 2, height: sz * 1.84, overflow: "hidden", textDecoration: "none", color: p.urColor || "#555", letterSpacing: 0, flexShrink: 0 }}>{urTxt}</span> : null}
     </span>
   );
 }
@@ -813,7 +861,7 @@ function RbBillsTable(p) {
     if (!s || s.isOpening || !rbBillShown(s)) return false;
     var dt = String(s.date || "");
     if (f && dt < f) return false; if (tt && dt > tt) return false;
-    if (qk && String(s.serial).indexOf(qk) !== 0 && String(s.customerName || "").toLowerCase().indexOf(qk) < 0 && rbUrduToEn(s.customerName).toLowerCase().indexOf(qk) < 0) return false;
+    if (qk && String(s.serial).indexOf(qk) !== 0 && String(s.customerName || "").toLowerCase().indexOf(qk) < 0 && rbUrduToEn(s.customerName).toLowerCase().indexOf(qk) < 0 && rbEnToUrdu(s.customerName).indexOf(q.trim()) < 0) return false;
     return true;
   }).sort(function (m, n) { return (Number(m.serial) || 0) - (Number(n.serial) || 0); });
   var showTot = p.role === "admin"; /* User ko Bills page ka kul (total / wasooli) nazar nahi aata */
