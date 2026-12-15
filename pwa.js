@@ -26,7 +26,8 @@
         var tried = null; try { tried = localStorage.getItem('rbupd:tried'); } catch (e) {}
         if (tried === m[1]) return;
         try { localStorage.setItem('rbupd:tried', m[1]); } catch (e) {}
-        location.replace(location.pathname + '?u=' + m[1]);
+        try { if (window.rbWaitScreen) window.rbWaitScreen('Aap ka mobile update ho raha hai'); } catch (e) {}
+        setTimeout(function () { location.replace(location.pathname + '?u=' + m[1]); }, 300);
       }).catch(function () { busy = false; });
     }
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });

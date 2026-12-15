@@ -6114,6 +6114,21 @@ function RbLabourDayLedger(p) {
     d.pays.forEach(function (py) { bal -= py.amount; lines.push({ date: d.date, cust: "-", pay: true, tx: [(py.type === "advCut" ? "Advance se kata" : (py.type === "advance" ? "Advance diya" : "Payment di")) + (py.note ? " \u2014 " + py.note : "") + (py.by ? " (dene wala: " + py.by + ")" : "")], work: 0, paid: py.amount, bal: bal, xs: [{ k: "pay", x: py.x }] }); });
   });
   closeWeek();
+  /* maujooda (aakhri) hafta: labour ka khata kholte hi seedha usi hafte par aaye - scroll na karna pare */
+  var curWkFrom = wk ? wk.from : null, curIdx = -1;
+  lines.forEach(function (l, i) { if (curIdx < 0 && !l.week && l.date && curWkFrom && rbWeekOf(l.date).from === curWkFrom) curIdx = i; });
+  var cwRef = React.useRef(null);
+  React.useEffect(function () {
+    var tm = setTimeout(function () {
+      var el = cwRef.current; if (!el) return;
+      try {
+        el.scrollIntoView({ block: "start" });
+        if (p.inline) window.scrollBy(0, -70);
+        else { var par = el.closest("[data-rbll-scroll]"); if (par) par.scrollTop = Math.max(0, par.scrollTop - 60); }
+      } catch (e) {}
+    }, 350);
+    return function () { clearTimeout(tm); };
+  }, [lb.id]);
   var idRef = React.useRef("rbll" + rbUid());
   function printIt() {
     var el = document.getElementById(idRef.current); if (!el) return;
@@ -6136,7 +6151,7 @@ function RbLabourDayLedger(p) {
   }
   var inl = !!p.inline;
   return (
-    <div style={inl ? {} : { position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)", zIndex: 9500, overflowY: "auto" }}>
+    <div data-rbll-scroll="1" style={inl ? {} : { position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)", zIndex: 9500, overflowY: "auto" }}>
       <div style={inl ? {} : { maxWidth: 560, margin: "0 auto", minHeight: "100vh", padding: "12px 6px", background: TC.appBg }}>
         <div style={{ display: "flex", justifyContent: inl ? "flex-end" : "space-between", alignItems: "center", marginBottom: 10 }}>
           {inl ? null : <button onClick={p.onClose} style={{ background: "none", border: "none", color: TC.cream, fontSize: 13, cursor: "pointer", padding: 0 }}>&#8592; Wapas</button>}
@@ -6169,7 +6184,7 @@ function RbLabourDayLedger(p) {
                   </tr>
                 );
                 return (
-                  <tr key={i}>
+                  <tr key={i} ref={i === curIdx ? cwRef : undefined}>
                     <td style={cell}>{l.date ? rbDateDin(l.date) : "-"}</td>
                     <td style={Object.assign({}, cell, { whiteSpace: "normal", fontWeight: l.cust !== "-" ? 700 : 400, color: l.cust !== "-" ? "#1F3F8A" : "#888" })}>{l.cust}</td>
                     <td style={Object.assign({}, cell, { wordBreak: "break-word", whiteSpace: "normal", color: l.pay ? "#1E7A3C" : "#222" })}>{l.tx.map(function (x, xi) { return <div key={xi}>{x}{xi === 0 && l.saleId ? <RbChhatFotEdit inline={true} allowUser={inl} saleId={l.saleId} /> : null}</div>; })}{edBtns(l.xs)}</td>

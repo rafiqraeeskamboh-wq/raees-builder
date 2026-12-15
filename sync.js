@@ -520,7 +520,27 @@
     var e = document.getElementById("rbSyncCard");
     if (e) e.remove();
   }
-  function showApp() { root.style.display = ""; }
+  function showApp() { root.style.display = ""; hideWait(); }
+
+  /* intezar wali screen: beech mein ghoomta nishan + "thora intezar karein" (koi button nahi, khud update) */
+  function waitScreen(msg) {
+    var w = document.getElementById("rbWait");
+    if (!w) {
+      w = document.createElement("div");
+      w.id = "rbWait";
+      w.style.cssText = "position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(20,18,14,.88);font-family:system-ui,sans-serif;text-align:center;padding:20px";
+      w.innerHTML = '<style>@keyframes rbSpin{to{transform:rotate(360deg)}}</style>'
+        + '<div style="width:54px;height:54px;border-radius:50%;border:5px solid rgba(255,255,255,.18);border-top-color:#F2A23A;animation:rbSpin .8s linear infinite"></div>'
+        + '<div id="rbWaitMsg" style="color:#fff;font-size:17px;font-weight:800;line-height:1.4"></div>'
+        + '<div style="color:#E6C875;font-size:14px;font-weight:700">Thora intezar karein...</div>';
+      document.body.appendChild(w);
+    }
+    w.querySelector("#rbWaitMsg").textContent = msg || "Aap ka mobile update ho raha hai";
+    w.style.display = "flex";
+  }
+  function hideWait() { var w = document.getElementById("rbWait"); if (w) w.style.display = "none"; }
+  function reloadWait(msg) { waitScreen(msg); setTimeout(function () { location.reload(); }, 300); }
+  window.rbWaitScreen = waitScreen;
 
   var noteTimer = null;
   function note(txt, onTap) {
@@ -554,6 +574,7 @@
   /* ---------- login screen ---------- */
   function loginCard(auth) {
     root.style.display = "none";
+    hideWait();
     var w = card('<div style="margin:0 0 16px;opacity:.8;font-size:14px">Login karein</div>'
       + '<input id="rbEm" type="email" autocomplete="username" placeholder="Email" style="' + IN + '">'
       + '<input id="rbPw" type="password" autocomplete="current-password" placeholder="Password" style="' + IN + '">'
@@ -719,18 +740,21 @@
       }
       return false;
     }
-    function idleNow() { return !document.querySelector("input:focus, textarea:focus, select:focus") && Date.now() - lastTouch >= 15000 && !halfTyped(); }
+    /* Version 342: "yahan dabayein" khatam - naya data aaye to khud update, beech mein "Naya data aaya hua hai, thora intezar karein".
+       sirf jab koi khane mein likh raha ho (adhoori entry) tab ruk kar likhna poora hone deta hai, phir khud update. */
+    function idleNow() { return !document.querySelector("input:focus, textarea:focus, select:focus") && Date.now() - lastTouch >= 3000 && !halfTyped(); }
+    var NEW_MSG = "Naya data aaya hua hai";
     function refresh() {
       if (!idleNow()) {
         needReload = true;
-        note("Naya data aaya - yahan dabayein", function () { location.reload(); });
+        note("Naya data aaya hai - entry poori karein, phir khud update ho jaye ga");
         return;
       }
-      location.reload();
+      reloadWait(NEW_MSG);
     }
-    setInterval(function () { if (needReload && idleNow()) location.reload(); }, 5000);
+    setInterval(function () { if (needReload && idleNow()) reloadWait(NEW_MSG); }, 3000);
     document.addEventListener("visibilitychange", function () {
-      if (document.visibilityState === "visible" && needReload && !document.querySelector("input:focus, textarea:focus, select:focus") && !halfTyped()) location.reload();
+      if (document.visibilityState === "visible" && needReload && !document.querySelector("input:focus, textarea:focus, select:focus") && !halfTyped()) reloadWait(NEW_MSG);
     });
 
     /* internet kamzor ho aur cloud ka jawab na aaye to app phir bhi khul jaye - entry pending rahe gi */
@@ -779,7 +803,7 @@
         setTimeout(function () { try { if (window.rbAutoWapsi) window.rbAutoWapsi(note); } catch (e) {} }, 40000); /* Version 276: Himmat ka clear hua data khud wapas (ek dafa) */
         if (changed) {
           /* pending cloud par bhej kar phir reload (zyada se zyada 5 second intezar) */
-          Promise.race([fl, new Promise(function (ok) { setTimeout(ok, 5000); })]).then(function () { if (shownEarly) refresh(); else location.reload(); });
+          Promise.race([fl, new Promise(function (ok) { setTimeout(ok, 5000); })]).then(function () { if (shownEarly) refresh(); else reloadWait("Aap ka mobile update ho raha hai"); });
         }
         return;
       }
@@ -803,6 +827,8 @@
   }
 
   root.style.display = "none";
+  waitScreen("Aap ka mobile update ho raha hai");
+  setTimeout(hideWait, 25000); /* kisi wajah se atak jaye to bhi screen hamesha ke liye na rahe */
 
   loadScript(SDK + "firebase-app-compat.js")
     .then(function () {
@@ -837,8 +863,8 @@
       function retry() {
         if (tried || !navigator.onLine) return;
         var busy = document.querySelector("input:focus, textarea:focus, select:focus");
-        if (busy || Date.now() - lastTouch < 8000) { note("Internet aa gaya - yahan dabayein taake pending entry cloud par jaye", function () { location.reload(); }); return; }
-        tried = true; location.reload();
+        if (busy || Date.now() - lastTouch < 8000) { note("Internet aa gaya - entry poori karein, phir khud update ho jaye ga"); return; }
+        tried = true; reloadWait("Naya data aa raha hai");
       }
       window.addEventListener("online", retry);
       setInterval(retry, 30000);
