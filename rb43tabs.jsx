@@ -1631,8 +1631,11 @@ function SupplierModal(p) {
       <Shell onClose={p.onClose} title={current.name}>
         <button onClick={function () { setOpenId(null); }} style={{ background: "none", border: "none", color: "#A39C8A", fontSize: 12, cursor: "pointer", padding: 0, marginBottom: 10 }}>&#8592; {t("suppliers")}</button>
         {p.isAdmin && rbIsSuper() && p.onRenameSupplier ? <RbLabourerRename lb={current} onSave={p.onRenameSupplier} /> : null}
-        {p.isAdmin ? <RbLedgerButton onClick={function () { setSupLedger(true); }} label="Supplier ka ledger" /> : null}
-        {supLedger ? <RbLedgerModal t={t} title={current.name} subtitle="Supplier" rows={rbSupplierLedgerRows(current, tot)} colA="Maal liya" colB="Payment di" balLabel="Baqi" onClose={function () { setSupLedger(false); }} note="Baqi = hum ne supplier ko dena hai. Minus (-) = hum ne zyada diya hua hai." /> : null}
+        <RbLedgerButton onClick={function () { setSupLedger(true); }} label={p.isAdmin ? "Supplier ka ledger" : "Supplier ka ledger (pichla 1 hafta)"} />
+        {/* User: sirf pichle 7 din ki entries; us se pehle ka sab "Pichla baqi" ki ek line, aur neeche abhi ka Baqaya */}
+        {supLedger ? <RbLedgerModal t={t} title={current.name} subtitle={p.isAdmin ? "Supplier" : "Supplier - pichla 1 hafta"} rows={rbSupplierLedgerRows(current, tot)} colA="Maal liya" colB="Payment di" balLabel="Baqi"
+          fixedRange={p.isAdmin ? null : (function () { var x = new Date(); x.setDate(x.getDate() - 6); return { from: isoOf(x), to: null }; })()} showBaqaya={!p.isAdmin}
+          onClose={function () { setSupLedger(false); }} note="Baqi = hum ne supplier ko dena hai. Minus (-) = hum ne zyada diya hua hai." /> : null}
         {/* User sirf entry aur payment kare - supplier ka balance / hisaab sirf Admin dekhe */}
         {!p.isAdmin ? null : <div style={{ background: TC.paper, borderRadius: 8, padding: 10, marginBottom: 10 }}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 4 }}>
@@ -5797,7 +5800,8 @@ function RbShotBtn(p) {
 }
 function RbLedgerModal(p) {
   rbUseBack(true, p.onClose);
-  var a = React.useState({ preset: "all" }), range = a[0], setRange = a[1];
+  /* fixedRange: tareekh band (jaise User ke liye supplier ka sirf 1 hafta) - us se pehle ka sab "Pichla baqi" mein */
+  var a = React.useState(p.fixedRange ? { preset: "custom", from: p.fixedRange.from, to: p.fixedRange.to || null } : { preset: "all" }), range = a[0], setRange = a[1];
   var r = resolveRange(range);
   var rows = p.rows || [];
   var opening = 0, shown = [];
@@ -5823,7 +5827,7 @@ function RbLedgerModal(p) {
           <span style={{ display: "flex", gap: 6, alignItems: "flex-start" }}><RbShotBtn targetId={idRef.current} name="ledger" /><button onClick={printIt} style={{ padding: "8px 14px", borderRadius: 7, border: "none", background: TC.amber, color: TC.ink, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Print / PDF</button></span>
         </div>
         {p.top || null}
-        <RangeFilter t={p.t} range={range} onChange={setRange} />
+        {p.fixedRange ? null : <RangeFilter t={p.t} range={range} onChange={setRange} />}
         <div id={idRef.current} data-shot="1" style={{ background: "#fff", borderRadius: 6, padding: "10px 4px", overflowX: "auto", fontFamily: "Arial, Helvetica, sans-serif" }}>
           <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, color: "#B0262B" }}>{p.t("appName")}</div>
           <RbTagline color="#9A6A12" size={12} />
@@ -5861,6 +5865,7 @@ function RbLedgerModal(p) {
               </tr>
             </tbody>
           </table>
+          {p.showBaqaya ? <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, padding: "7px 8px", border: "2px solid #B0262B", borderRadius: 5, fontSize: 13, fontWeight: 800, color: "#B0262B" }}><span>Baqaya</span><span>Rs {balTxt(bal)}</span></div> : null}
           {p.note ? <div style={{ fontSize: 10.5, color: "#555", marginTop: 6 }}>{p.note}</div> : null}
           {p.footer ? <div data-supfix="1" style={{ marginTop: 10 }}>{p.footer}</div> : null}
         </div>
