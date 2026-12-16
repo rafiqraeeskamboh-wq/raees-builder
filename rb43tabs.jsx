@@ -784,7 +784,8 @@ function rbUrduToEn(s) {
   if (rbUrEnCache[s] != null) return rbUrEnCache[s];
   var ws = s.replace(/[،؛؟۔]/g, " ").split(/\s+/).map(rbUrWord).filter(Boolean), jw = [];
   /* انعام اللہ -> Inamullah (English mein ikatha) */
-  ws.forEach(function (w) { if (w === "Allah" && jw.length && !/ullah$/i.test(jw[jw.length - 1])) jw[jw.length - 1] += "ullah"; else jw.push(w); });
+  /* lekin "اللہ بخش / اللہ دتہ / اللہ یار" alag naam hain - wahan nahi jorna */
+  ws.forEach(function (w, i) { var nx = String(ws[i + 1] || ""); if (w === "Allah" && jw.length && !/ullah$/i.test(jw[jw.length - 1]) && !/^(Bakhsh|Ditta|Yar|Rakha|Wasaya|Dad|Diwaya|Jawaya)$/i.test(nx)) jw[jw.length - 1] += "ullah"; else jw.push(w); });
   var en = jw.join(" ").replace(/\s+/g, " ").trim();
   rbUrEnCache[s] = en; return en;
 }
