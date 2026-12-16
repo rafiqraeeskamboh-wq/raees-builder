@@ -607,12 +607,25 @@
     /* DATA WAPSI (Version 274-275): cloud ki rozana copy (~bk__0/1/2) parho - Super Admin ka "Data wapsi" */
     window.rbCloudCopies = function () {
       var jobs = [];
+      /* Version 346: bara data kai hisson (n) mein - pehla hissa purani jagah, baqi "__p__1, __p__2..." mein */
+      function getDoc(s, id) { return col.doc(id).get().then(function (d) { return { s: s, d: d.exists ? (d.data() || {}) : null }; }).catch(function () { return { s: s, d: null }; }); }
       [0, 1, 2].forEach(function (s) {
         ["a", "b"].forEach(function (p) {
-          jobs.push(col.doc("~bk__" + s + "__" + p).get().then(function (d) { return { s: s, d: d.exists ? (d.data() || {}) : null }; }).catch(function () { return { s: s, d: null }; }));
+          jobs.push(getDoc(s, "~bk__" + s + "__" + p).then(function (m) {
+            var n = m.d ? Number(m.d.n) || 1 : 1;
+            if (n <= 1) return [m];
+            var more = [];
+            for (var i = 1; i < n; i++) more.push(getDoc(s, "~bk__" + s + "__" + p + "__" + i));
+            return Promise.all(more).then(function (xs) {
+              /* koi hissa na mile ya dusre din ka ho to ye copy adhoori - chhor do (galat purana data na aaye) */
+              var ok = xs.every(function (x) { return x.d && x.d.day === m.d.day && x.d.at === m.d.at; });
+              return ok ? [m].concat(xs) : [];
+            });
+          }));
         });
       });
-      return Promise.all(jobs).then(function (rs) {
+      return Promise.all(jobs).then(function (groups) {
+        var rs = [].concat.apply([], groups);
         var by = {};
         rs.forEach(function (r) {
           if (!r.d || typeof r.d.v !== "string") return;
@@ -621,6 +634,19 @@
           if ((r.d.at || 0) > c.at) c.at = r.d.at || 0;
           if (r.d.day && (!c.day || r.d.day > c.day)) c.day = r.d.day;
           Object.keys(o).forEach(function (k) { c.data[k] = o[k]; });
+        });
+        /* bohat lambi list ke tukre (k + "\u0001" + i + "/" + n) wapas jor do */
+        Object.keys(by).forEach(function (sk) {
+          var dd = by[sk].data, bits = {};
+          Object.keys(dd).forEach(function (k) {
+            var mm = k.match(/^(.*)\u0001(\d+)\/(\d+)$/); if (!mm) return;
+            (bits[mm[1]] = bits[mm[1]] || { n: Number(mm[3]), p: {} }).p[mm[2]] = dd[k]; delete dd[k];
+          });
+          Object.keys(bits).forEach(function (k) {
+            var b = bits[k], str = "";
+            for (var i = 0; i < b.n; i++) { if (typeof b.p[i] !== "string") return; str += b.p[i]; }
+            dd[k] = str;
+          });
         });
         return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
       });
@@ -653,13 +679,39 @@
         parts[k.indexOf("rb2:rangpur:") === 0 ? "b" : "a"][k] = localStorage.getItem(k); any = true;
       }
       if (!any) return;
+      /* Version 346: pehle data 950,000 se bara hota to rozana copy chupke se ban'ti hi nahi thi.
+         ab bara data kai hisson mein (har hissa chhota) - copy hamesha poori banti hai */
+      var LIM = 280000;
+      function chunks(obj) {
+        var list = [], cur = {}, len = 2;
+        function put(k, v) {
+          var sz = k.length + JSON.stringify(v).length + 8;
+          if (len + sz > LIM && Object.keys(cur).length) { list.push(cur); cur = {}; len = 2; }
+          cur[k] = v; len += sz;
+        }
+        Object.keys(obj).forEach(function (k) {
+          var v = obj[k] == null ? "" : String(obj[k]);
+          if (JSON.stringify(v).length + k.length < LIM - 100) { put(k, v); return; }
+          /* aik hi list bohat lambi - tukron mein */
+          var PIECE = Math.floor(LIM / 3), n = Math.ceil(v.length / PIECE);
+          for (var i = 0; i < n; i++) {
+            if (Object.keys(cur).length) { list.push(cur); cur = {}; len = 2; }
+            cur[k + "\u0001" + i + "/" + n] = v.slice(i * PIECE, (i + 1) * PIECE); len = LIM;
+          }
+        });
+        if (Object.keys(cur).length) list.push(cur);
+        return list;
+      }
       Object.keys(parts).forEach(function (p) {
-        var ref = col.doc("~bk__" + slot + "__" + p);
+        var base = "~bk__" + slot + "__" + p, ref = col.doc(base);
         ref.get().then(function (doc) {
           if (doc.exists && (doc.data() || {}).day === today) return;
-          var v = JSON.stringify(parts[p]);
-          if (v.length > 950000) return;
-          return ref.set({ day: today, v: v, dev: DEV, at: Date.now() });
+          var list = chunks(parts[p]), n = list.length, at = Date.now();
+          if (!n) return;
+          var extra = [];
+          for (var i = 1; i < n; i++) extra.push(col.doc(base + "__" + i).set({ day: today, v: JSON.stringify(list[i]), n: n, i: i, dev: DEV, at: at }));
+          /* pehle baqi hisse, aakhir mein pehla - pehle par aaj ki date tabhi jab sab hisse pahunch gaye */
+          return Promise.all(extra).then(function () { return ref.set({ day: today, v: JSON.stringify(list[0]), n: n, dev: DEV, at: at }); });
         }).catch(function () {});
       });
     }
