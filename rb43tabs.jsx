@@ -3842,9 +3842,9 @@ function DuesTab(p) {
         }}>+ {t("openingAdd")}</button>
       ) : null}
       {/* Bill Ledger jaisi list - Baqi wale khane par dabane se Wasooli payment */}
-      <div style={{ fontSize: 11, color: "#A39C8A", marginBottom: 6 }}>Baqi (laal khane) par dabayein - wasooli payment khul jaye gi</div>
+      <div style={{ fontSize: 11, color: "#A39C8A", marginBottom: 6 }}>Baqi (laal khane) par dabayein - wasooli payment khul jaye gi. Hari wasooli raqam par dabayein - jis ne wasool ki us ki Day Book khul jaye gi</div>
       <RbBillWasooliLedger t={t} sales={sales} all={p.personAll} baqayaOnly={true} onBaqi={function (s) { setCollectingFor(s); }} onMobile={p.onSetMobile}
-        onDelOpening={p.role === "admin" ? p.onDeleteOpening : null} onDelBill={p.onDeleteBill || null} onDelPay={p.onDeletePay || null} />
+        onDelOpening={p.role === "admin" ? p.onDeleteOpening : null} onDelBill={p.onDeleteBill || null} onDelPay={p.onDeletePay || null} onGoDayBook={p.onGoDayBook || null} />
       </React.Fragment>)}
       {collectingFor ? (
         <CollectPaymentModal t={t} sale={collectingFor} onClose={function () { setCollectingFor(null); }} onCollect={handleCollect} />
@@ -4124,10 +4124,11 @@ function DbSection(p) {
           {rows.length === 0 ? (
             <tr><td colSpan={cols.length} style={Object.assign({}, dbCell, { textAlign: "center", color: "#888" })}>-</td></tr>
           ) : rows.map(function (r, ri) {
+            var on = p.hl && p.hl[ri];
             return (
-              <tr key={ri}>
+              <tr key={ri} className={on ? "rb-db-hl" : undefined}>
                 {r.map(function (v, ci) {
-                  return <td key={ci} style={Object.assign({}, dbCell, { textAlign: cols[ci].right ? "right" : "left", wordBreak: "break-word" })}>{v}</td>;
+                  return <td key={ci} style={Object.assign({}, dbCell, { textAlign: cols[ci].right ? "right" : "left", wordBreak: "break-word" }, on ? { background: "#FFE97A", fontWeight: 700 } : null)}>{v}</td>;
                 })}
               </tr>
             );
@@ -4284,11 +4285,11 @@ function DayBookReport(p) {
   /* advance: jis ne liya us ki day book mein aaya; wapas kiya to jis ne diya us ki book se gaya.
      bill mein advance lagne par naqad nahi aata, is liye wo yahan dobara shumar nahi hota */
   (all.advances || []).forEach(function (x) {
-    if (mine(x.byName, x.by)) addIn(x.date, { date: x.date, title: x.name || "-", part: "Advance mila (receipt #" + (x.no || "-") + ")" + (x.byName ? " - " + x.byName : ""), vno: "", amt: num(x.amount), fix: <RbSupFix coll="advances" item={x} label={"Advance receipt #" + (x.no || "-") + " - " + (x.name || "")} /> });
+    if (mine(x.byName, x.by)) addIn(x.date, { advNo: String(x.no || ""), date: x.date, title: x.name || "-", part: "Advance mila (receipt #" + (x.no || "-") + ")" + (x.byName ? " - " + x.byName : ""), vno: "", amt: num(x.amount), fix: <RbSupFix coll="advances" item={x} label={"Advance receipt #" + (x.no || "-") + " - " + (x.name || "")} /> });
     (x.returns || []).forEach(function (rt, ri) { if (mine(rt.byName, rt.by)) addOut(rt.date, { date: rt.date, title: x.name || "-", part: "Advance wapas (receipt #" + (x.no || "-") + ")" + (rt.byName ? " - " + rt.byName : ""), amt: num(rt.amount), fix: <RbSupFix item={rt} noAdvanced={true} label={"Advance wapas - " + (x.name || "")} onSave={function (n) { window.rbSuperApi.advReturn(x.id, ri, n); }} onDel={function () { window.rbSuperApi.advReturn(x.id, ri, null); }} /> }); });
   });
   (all.returnLog || []).forEach(function (x) { if (num(x.refund) > 0 && mine(x.byName, x.createdBy)) addOut(x.date, { date: x.date, title: x.customerName || "-", part: "Maal wapsi - paise wapas (bill #" + (x.serial || "-") + ")" + (x.byName ? " - " + x.byName : ""), amt: num(x.refund), fix: <RbSupFix coll="returnLog" item={x} /> }); });
-  (all.sales || []).forEach(function (s) { (s.payments || []).forEach(function (pay) { if (pay.fromAdvance) return; if (mine(pay.byName || (pay.by ? "" : s.createdByName), pay.by || s.createdBy)) addIn(pay.date, { date: pay.date, title: s.customerName || "-", part: "Cash Received" + (pay.note ? " (" + pay.note + ")" : "") + (pay.byName ? " - " + pay.byName : ""), vno: s.serial, amt: num(pay.amount), fix: pay.id ? <RbSupFix item={pay} noAdvanced={true} label={"Bill #" + s.serial + " wasooli - " + (s.customerName || "")} onSave={function (n) { window.rbSuperApi.salePay(s.id, pay.id, n); }} onDel={function () { window.rbSuperApi.salePay(s.id, pay.id, null); }} /> : null }); }); });
+  (all.sales || []).forEach(function (s) { (s.payments || []).forEach(function (pay) { if (pay.fromAdvance) return; if (mine(pay.byName || (pay.by ? "" : s.createdByName), pay.by || s.createdBy)) addIn(pay.date, { sn: String(s.serial), date: pay.date, title: s.customerName || "-", part: "Cash Received" + (pay.note ? " (" + pay.note + ")" : "") + (pay.byName ? " - " + pay.byName : ""), vno: s.serial, amt: num(pay.amount), fix: pay.id ? <RbSupFix item={pay} noAdvanced={true} label={"Bill #" + s.serial + " wasooli - " + (s.customerName || "")} onSave={function (n) { window.rbSuperApi.salePay(s.id, pay.id, n); }} onDel={function () { window.rbSuperApi.salePay(s.id, pay.id, null); }} /> : null }); }); });
   (all.supplierPayments || []).forEach(function (x) { if (mine(x.byName, x.by)) addOut(x.date, { date: x.date, title: supName[x.supplierId] || "-", part: (x.note || "Supplier Payment") + (x.byName ? " - " + x.byName : ""), amt: num(x.amount), fix: <RbSupFix coll="supplierPayments" item={x} label={"Supplier payment - " + (supName[x.supplierId] || "")} /> }); });
   (all.expenses || []).forEach(function (x) {
     if (x.transfer) {
@@ -4362,6 +4363,7 @@ function DayBookReport(p) {
         {p.onCashAdjust && r.from ? <RbBalFix label="Opening Balance" value={opening} onSave={function (v, del) { var x = new Date(r.from + "T00:00:00"); x.setDate(x.getDate() - 1); p.onCashAdjust(book, isoOf(x), v - opening, del ? "Super Admin ne opening balance delete kiya: Rs " + rbMoney(opening) + " (0 kar diya)" : "Super Admin ne opening balance edit kiya: Rs " + rbMoney(opening) + " se Rs " + rbMoney(v)); }} /> : null}
 
         <DbSection title="Cash Received / Recovery" tag="RV" total={recT}
+          hl={rec.map(function (x) { var h = p.hl; return !!(h && ((x.sn && (h.serials || []).indexOf(x.sn) >= 0) || (x.advNo && (h.advNos || []).indexOf(x.advNo) >= 0))); })}
           cols={[{ label: "V.No", w: "12%" }].concat(dCol, [{ label: "Title of Account", w: showDate ? "30%" : "34%" }, { label: "Particular" }, { label: "Amount", w: "22%", right: true }])}
           rows={rec.map(function (x) { return [x.vno ? "#" + x.vno : "-"].concat(dCell(x), [x.title, <span>{x.part}{x.fix}</span>, rbMoney(x.amt)]); })} />
 
@@ -4442,7 +4444,9 @@ function RbExpenseHeads(p) {
 }
 function ReportsTab(p) {
   var t = p.t;
-  var a = React.useState({ preset: "today" }), range = a[0], setRange = a[1];
+  /* Baqaya ki wasooli raqam se aaye: us bande ki Day Book, usi date par */
+  var jS = React.useState(function () { var j = window.rbDbJump || null; window.rbDbJump = null; return j; }), jump = jS[0], setJump = jS[1];
+  var a = React.useState(function () { return jump ? { preset: "custom", from: jump.from, to: jump.to } : { preset: "today" }; }), range = a[0], setRange = a[1];
   var v = React.useState("book"), view = v[0], setView = v[1];
   var plS = React.useState(false), personLedger = plS[0], setPersonLedger = plS[1];
   var e1 = React.useState(""), expDetail = e1[0], setExpDetail = e1[1];
@@ -4461,6 +4465,18 @@ function ReportsTab(p) {
   if (canPick) { books.forEach(function (b) { if (b.key === bookKey) book = b; }); if (!book) book = books[0]; }
   else if (isAdmin) book = meBook || { key: "~me", name: rbSessionName(), role: "admin", legacy: !rbSessionName() };
   else book = meBook || { key: "~me", name: rbSessionName(), role: "accountant", legacy: !rbSessionName() };
+  /* jump: jis ne wasool kiya us ki book. Admin har kisi ki dekh sakta hai, User sirf apni */
+  var jBook = null, jDenied = false;
+  if (jump) {
+    books.forEach(function (b) { if (!jBook && rbNm(b.name) === rbNm(jump.who)) jBook = b; });
+    if (jBook && !isAdmin && !(meBook && jBook.key === meBook.key)) { jDenied = true; jBook = null; }
+    if (jBook) book = jBook;
+  }
+  React.useEffect(function () {
+    if (!jump || jDenied) return;
+    var tm = setTimeout(function () { var el = document.querySelector(".rb-db-hl"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" }); }, 350);
+    return function () { clearTimeout(tm); };
+  }, [jump]);
   var tfS = React.useState(false), tfOpen = tfS[0], setTfOpen = tfS[1];
   function inR(d) { return inDateRange(d, r.from, r.to); }
   var supName = {};
@@ -4512,13 +4528,19 @@ function ReportsTab(p) {
           <input type="date" value={range.preset === "custom" && range.from && range.from === range.to ? range.from : (range.preset === "today" ? rbToday() : "")} onChange={function (ev) { var d = ev.target.value; if (d) setRange({ preset: "custom", from: d, to: d }); }} style={{ padding: "7px 8px", borderRadius: 7, border: "2px solid " + TC.amber, background: "transparent", color: TC.cream, fontSize: 13.5, colorScheme: "dark" }} />
         </label>
       </div>
+      {jump ? (
+        <div style={{ background: jDenied ? "#5A1E1E" : "#FFE97A", color: jDenied ? TC.cream : TC.ink, borderRadius: 8, padding: "9px 11px", marginBottom: 10, fontSize: 12.5, fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+          <span>{jDenied ? (jump.who + " ki Day Book sirf Admin dekh sakta hai") : (jump.who + " ki Day Book - " + rbDate(jump.from) + (jump.to && jump.to !== jump.from ? " se " + rbDate(jump.to) : "") + (jump.name ? " · " + jump.name + " ki wasooli peeli line mein" : ""))}</span>
+          <button onClick={function () { setJump(null); setRange({ preset: "today" }); }} style={{ padding: "4px 9px", borderRadius: 6, border: "none", background: TC.ink, color: TC.cream, fontSize: 12, fontWeight: 700, cursor: "pointer", flexShrink: 0 }}>&#10005;</button>
+        </div>
+      ) : null}
       {isAdmin && p.userDayItems ? <RbUserDayVerify dayVerify={p.dayVerify || {}} items={p.userDayItems} onVerify={p.onVerifyUserDay} /> : null}
       <RbLedgerButton onClick={function () { setPersonLedger(true); }} label={isAdmin ? "Har bande ka ledger (User / Admin)" : "Mera ledger"} />
       {canPick ? (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
           {books.map(function (o) {
             var on = book && book.key === o.key;
-            return <button key={o.key} onClick={function () { setBookKey(o.key); }} style={{ flex: "1 1 45%", padding: "9px 8px", borderRadius: 8, border: "2px solid " + (on ? TC.amber : "#3A362C"), background: on ? TC.amber : "transparent", color: on ? TC.ink : "#D8CDA9", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>{(o.name ? rbPersonTag(o) : (o.role === "admin" ? "Admin" : "User")) + " Cash"}{o.name && o.store !== RB_STORE ? <span style={{ fontSize: 10.5, fontWeight: 600 }}>{" (" + rbStoreOf(o.store) + ")"}</span> : null}</button>;
+            return <button key={o.key} onClick={function () { setBookKey(o.key); setJump(null); }} style={{ flex: "1 1 45%", padding: "9px 8px", borderRadius: 8, border: "2px solid " + (on ? TC.amber : "#3A362C"), background: on ? TC.amber : "transparent", color: on ? TC.ink : "#D8CDA9", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>{(o.name ? rbPersonTag(o) : (o.role === "admin" ? "Admin" : "User")) + " Cash"}{o.name && o.store !== RB_STORE ? <span style={{ fontSize: 10.5, fontWeight: 600 }}>{" (" + rbStoreOf(o.store) + ")"}</span> : null}</button>;
           })}
         </div>
       ) : null}
@@ -4605,7 +4627,7 @@ function ReportsTab(p) {
           </div>
         </div>
       ) : null}
-      {view === "book" ? <DayBookReport t={t} range={r} all={p} book={book} onCashAdjust={p.onCashAdjust} /> : rows.length === 0 ? (
+      {view === "book" ? <DayBookReport t={t} range={r} all={p} book={book} hl={jump && !jDenied ? jump : null} onCashAdjust={p.onCashAdjust} /> : rows.length === 0 ? (
         <EmptyState icon={<Ico name="grid" size={28} color={TC.concrete} />} text={t("noEntriesRange")} />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
@@ -6815,7 +6837,7 @@ function rbAdvTaker(py) {
   var raw = null; try { raw = localStorage.getItem(rbKey("advances")); } catch (e) {}
   if (raw !== rbAdvTaker.raw) { rbAdvTaker.raw = raw; rbAdvTaker.map = {}; try { (JSON.parse(raw || "[]") || []).forEach(function (x) { if (x && x.id != null) rbAdvTaker.map[x.id] = x; }); } catch (e) {} }
   var hit = rbAdvTaker.map ? rbAdvTaker.map[py.fromAdvance] : null;
-  return hit ? { by: hit.by || "admin", byName: hit.byName || "", no: hit.no } : null;
+  return hit ? { by: hit.by || "admin", byName: hit.byName || "", no: hit.no, date: hit.date } : null;
 }
 function rbWhoLabel(by, name) { var r = by === "admin" ? "Admin" : (by === "accountant" ? "User" : ""); return ((r ? r + " " : "") + (name || "")).trim() || "-"; }
 function RbBillWhoLedger(p) {
@@ -7438,7 +7460,7 @@ function RbBillWasooliLedger(p) {
     return hit ? hit.name : (String(py.byName || "").trim() || rbWhoLabel(py.by, ""));
   }
   bills.forEach(function (s) {
-    var got = {};
+    var got = {}, gp = {};
     (s.payments || []).forEach(function (py) {
       var amt = Number(py.amount) || 0; if (!amt) return;
       if (bq && String(py.date || s.date || "") < BQ_FROM) return;
@@ -7446,11 +7468,13 @@ function RbBillWasooliLedger(p) {
       var tk2 = rbAdvTaker(py), rl = tk2 ? tk2.by : py.by;
       if (!people[k]) people[k] = { k: k, ord: k === "Advance" ? 3 : (rl === "admin" ? 1 : 2) };
       got[k] = (got[k] || 0) + amt; tot.by[k] = (tot.by[k] || 0) + amt;
+      /* Day Book mein kahan jama hua: advance se ho to advance wali date, warna wasooli ki date */
+      (gp[k] = gp[k] || []).push({ date: String((tk2 && tk2.date) || py.date || s.date || "").slice(0, 10), serial: s.serial, advNo: tk2 ? tk2.no : null });
       (det[k] = det[k] || []).push({ date: py.date || s.date, serial: s.serial, name: s.customerName || "-", amt: amt, note: tk2 ? "Advance #" + (tk2.no || "-") + " se" : (py.note || "") });
     });
     var baqi = Math.max(0, Number(s.dues) || 0);
     tot.bill += Number(s.totalBill) || 0; tot.baqi += baqi;
-    rows.push({ s: s, got: got, baqi: baqi });
+    rows.push({ s: s, got: got, gp: gp, baqi: baqi });
   });
   var cols = Object.keys(people).map(function (k) { return people[k]; }).sort(function (m, n) { return (m.ord - n.ord) || m.k.localeCompare(n.k); }).map(function (x) { return x.k; });
   /* Baqaya: ek customer ke 2 ya zyada bill hon to ek hi line - kul baqaya ikatha (tafseel ledger mein) */
@@ -7460,14 +7484,25 @@ function RbBillWasooliLedger(p) {
     rows.forEach(function (r) {
       var ck = rbCustKey(r.s.customerName) || ("~" + r.s.id);
       var g = gIdx[ck];
-      if (!g) { g = gIdx[ck] = { key: ck, s: r.s, first: r.s.date, list: [], got: {}, baqi: 0 }; gRows.push(g); }
+      if (!g) { g = gIdx[ck] = { key: ck, s: r.s, first: r.s.date, list: [], got: {}, gp: {}, baqi: 0 }; gRows.push(g); }
       if (String(r.s.date || "") < String(g.first || "")) g.first = r.s.date;
       g.list.push(r.s); g.baqi += r.baqi;
       Object.keys(r.got).forEach(function (k) { g.got[k] = (g.got[k] || 0) + r.got[k]; });
+      Object.keys(r.gp || {}).forEach(function (k) { g.gp[k] = (g.gp[k] || []).concat(r.gp[k]); });
       if (String(r.s.date || "") > String(g.s.date || "")) g.s = r.s;
     });
     rows = gRows;
   }
+  /* wasooli raqam par dabane se: jis ne wasool kiya us ki Day Book, usi date par (wo line peeli) */
+  function goBook(r, k) {
+    var L = (r.gp && r.gp[k]) || []; if (!L.length || !p.onGoDayBook || k === "Advance") return;
+    var ds = L.map(function (x) { return x.date; }).filter(Boolean).sort();
+    p.onGoDayBook({ who: k, from: ds[0] || rbToday(), to: ds[ds.length - 1] || rbToday(),
+      serials: L.filter(function (x) { return !x.advNo; }).map(function (x) { return String(x.serial); }),
+      advNos: L.filter(function (x) { return x.advNo; }).map(function (x) { return String(x.advNo); }),
+      name: r.s.customerName || "" });
+  }
+  function goStyle(r, k) { return p.onGoDayBook && r.got[k] && k !== "Advance" ? { cursor: "pointer", textDecoration: "underline", fontWeight: 700 } : null; }
   var billCount = bq ? rows.reduce(function (n, r) { return n + r.list.length; }, 0) : rows.length;
   /* Baqaya: naam ke aage Mobile ka khana (is bill mein na ho to usi customer ke kisi aur bill se) */
   var mobByName = {};
@@ -7564,7 +7599,7 @@ function RbBillWasooliLedger(p) {
                         : <button onClick={function () { askMobile(r.s); }} style={{ padding: "0 4px", borderRadius: 4, border: "1px solid #2A4FC9", background: "#E8EEFF", color: "#2A4FC9", fontSize: 8.5, fontWeight: 700, cursor: "pointer", lineHeight: 1.4 }}>+ No</button>) : null}
                     </span>
                   </td>
-                  {cols.map(function (k) { return <td key={k} style={Object.assign({}, c1, { textAlign: "right", fontSize: 9.5, color: "#1E7A3C" })}>{r.got[k] ? rbMoney(r.got[k]) : ""}</td>; })}
+                  {cols.map(function (k) { return <td key={k} onClick={r.got[k] ? function () { goBook(r, k); } : undefined} title={r.got[k] && p.onGoDayBook ? k + " ki Day Book mein dekhein" : undefined} style={Object.assign({}, c1, { textAlign: "right", fontSize: 9.5, color: "#1E7A3C" }, goStyle(r, k))}>{r.got[k] ? rbMoney(r.got[k]) : ""}</td>; })}
                 </tr>
               );
             })}
@@ -7608,7 +7643,7 @@ function RbBillWasooliLedger(p) {
                     </div>
                   </td> : null}
                   {bq ? null : <td style={Object.assign({}, num, { fontWeight: 700 })}>{rbMoney(r.s.totalBill)}</td>}
-                  {cols.map(function (k) { return <td key={k} style={Object.assign({}, num, { color: "#1E7A3C" })}>{r.got[k] ? rbMoney(r.got[k]) : ""}</td>; })}
+                  {cols.map(function (k) { return <td key={k} onClick={r.got[k] ? function () { goBook(r, k); } : undefined} style={Object.assign({}, num, { color: "#1E7A3C" }, goStyle(r, k))}>{r.got[k] ? rbMoney(r.got[k]) : ""}</td>; })}
                   {multi ? <td onClick={function () { setOpenCust(r.key); }} title="Tafseel ledger - yahan se har bill ki wasooli" style={Object.assign({}, num, { fontWeight: 800, fontSize: 11.5, color: "#C0262D", cursor: "pointer", background: "#FDECEA" })}>{rbMoney(r.baqi)}</td>
                   : <td onClick={p.onBaqi && r.baqi > 0 ? function () { p.onBaqi(r.s); } : undefined} title={p.onBaqi && r.baqi > 0 ? "Wasooli payment" : undefined} style={Object.assign({}, num, { fontWeight: 700, fontSize: bq ? 11.5 : 10, color: r.baqi > 0 ? "#C0262D" : "#1E7A3C", cursor: p.onBaqi && r.baqi > 0 ? "pointer" : "default", background: p.onBaqi && r.baqi > 0 ? "#FDECEA" : undefined })}>{rbMoney(r.baqi)}</td>}
                 </tr>
