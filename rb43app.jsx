@@ -1172,7 +1172,12 @@ function RaeesBuilderApp() {
   var lnt = React.useState(null), labourNextTab = lnt[0], setLabourNextTab = lnt[1];
   var mtl = React.useState(function () { var m = rbGet("materials", null); return (m && m.length) ? m : DEFAULT_MATERIALS.slice(); }), materials = mtl[0], setMaterials = mtl[1];
   var sa = React.useState(function () { return rbGet("sales", []); }), sales = sa[0], setSales = sa[1];
-  var ns = React.useState(function () { return rbGet("next-serial", 1); }), nextSerial = ns[0], setNextSerial = ns[1];
+  var ns = React.useState(function () { return rbGet("next-serial", 1); }), nextSerialSaved = ns[0], setNextSerial = ns[1];
+  /* Version 350: agla bill number har phone ka alag yaad rehta tha - dusre phone par bill #490 bana to is phone par phir 490 aata.
+     ab agla number = jo bills mojood hain un ka sab se bara number + 1 (aur kam az kam jo yahan yaad hai) */
+  var maxBillSerial = 0;
+  (sales || []).forEach(function (s) { if (s && !s.isOpening) { var n = Number(s.serial) || 0; if (n > maxBillSerial) maxBillSerial = n; } });
+  var nextSerial = Math.max(Number(nextSerialSaved) || 1, maxBillSerial + 1);
   var gpS = React.useState(function () { return rbGet("gate-passes", []); }), gatePasses = gpS[0], setGatePasses = gpS[1];
   /* kis bill ka pehla gate pass sirf extra garder / slab wala hai (numbering ke liye) */
   (function () {
@@ -1372,7 +1377,7 @@ function RaeesBuilderApp() {
   React.useEffect(function () { rbSet("labour-config", labourConfig); }, [labourConfig]);
   React.useEffect(function () { rbSet("materials", materials); }, [materials]);
   React.useEffect(function () { rbSet("sales", sales); }, [sales]);
-  React.useEffect(function () { rbSet("next-serial", nextSerial); }, [nextSerial]);
+  React.useEffect(function () { rbSet("next-serial", nextSerialSaved); }, [nextSerialSaved]);
   React.useEffect(function () { rbSet("gate-passes", gatePasses); }, [gatePasses]);
   React.useEffect(function () { rbSet("edit-alerts", editAlerts); }, [editAlerts]);
   /* User ke bill edit ke baad "ab" wala gate pass bhi alert mein likh do */
