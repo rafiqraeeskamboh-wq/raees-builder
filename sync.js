@@ -403,6 +403,84 @@
     var b = a.filter(function (t) { return !(t && del[t.id]); });
     if (b.length !== a.length) localStorage.setItem(TOMB, JSON.stringify(b));
   }
+  /* ---------- WASOOLI TIJORI (Version 352) ----------
+     pehle sirf poori entry (bill) ki hifazat thi - bill ke andar ki wasooli (jaise #488 ki Sajid wali)
+     gum ho jati to wapas nahi aati thi. ab har bill ki har wasooli ki copy is phone mein; agar bill mojood ho
+     aur wasooli bina "Delete" ke ghaib ho jaye to ~2 minute baad khud wapas. jaan boojh kar delete -> tomb "pay|id". */
+  var PV = "rbsafe:payvault", pv = null, pvTimer = null;
+  function isSalesKey(k) { return /^rb2:(?:rangpur:)?sales$/.test(k); }
+  function pvRead() { if (pv) return pv; var x = jp(localStorage.getItem(PV)); pv = (x && typeof x === "object" && !Array.isArray(x)) ? x : {}; return pv; }
+  function pvFlush() {
+    var v = pvRead(), cut = dayStr(-60);
+    Object.keys(v).forEach(function (key) { var p = v[key] && v[key].p; var d = String((p && p.date) || "").slice(0, 10); if (!p || (d && d < cut)) delete v[key]; });
+    try { rawSet(PV, JSON.stringify(v)); } catch (e) {}
+  }
+  function pvSave() { if (pvTimer) return; pvTimer = setTimeout(function () { pvTimer = null; pvFlush(); }, 1500); }
+  function payList(str) {
+    var out = [], a = jp(str); if (!Array.isArray(a)) return out;
+    a.forEach(function (b) { if (b && b.id != null && Array.isArray(b.payments)) b.payments.forEach(function (p) { if (p && p.id != null) out.push({ s: String(b.id), p: p }); }); });
+    return out;
+  }
+  function pvAdd(k, str) {
+    var v = pvRead(), cut = dayStr(-60), n = 0;
+    payList(str).forEach(function (x) { var d = String(x.p.date || "").slice(0, 10); if (d && d < cut) return; v[k + "|" + x.s + "|" + x.p.id] = { s: x.s, p: x.p }; n++; });
+    if (n) pvSave();
+  }
+  function removedPays(prevS, newS) {
+    var nb = idMap(newS), have = {}, out = [];
+    Object.keys(nb).forEach(function (id) { (nb[id].payments || []).forEach(function (p) { if (p && p.id != null) have[String(p.id)] = 1; }); });
+    payList(prevS).forEach(function (x) { if (nb[x.s] && !have[String(x.p.id)]) out.push(String(x.p.id)); });
+    return out;
+  }
+  window.rbPayTomb = function (ids) { try { tombAdd((ids || []).filter(function (id) { return id != null; }).map(function (id) { return "pay|" + id; })); } catch (e) {} };
+  function addPays(x, list) {
+    var have = {}; (x.payments || []).forEach(function (p) { if (p && p.id != null) have[p.id] = 1; });
+    var extra = list.filter(function (p) { return p && p.id != null && !have[p.id]; });
+    if (!extra.length) return x;
+    var add = 0, disc = 0, fromAdv = 0;
+    extra.forEach(function (p) { add += Number(p.amount) || 0; disc += Number(p.discount) || 0; if (p.fromAdvance) fromAdv += Number(p.amount) || 0; });
+    var o = {}; Object.keys(x).forEach(function (k) { o[k] = x[k]; });
+    var tb = Math.max(0, (Number(x.totalBill) || 0) - disc), na = Math.min(tb, (Number(x.advance) || 0) + add);
+    o.payments = (x.payments || []).concat(extra);
+    o.totalBill = tb; o.discount = (Number(x.discount) || 0) + disc;
+    o.advance = na; o.dues = Math.max(0, tb - na); o.paidInFull = o.dues <= 0;
+    if (fromAdv) o.advanceUsed = (Number(x.advanceUsed) || 0) + fromAdv;
+    return o;
+  }
+  function pCheck() {
+    if (!pushFn) return 0;
+    var v = pvRead(), tomb = tombSet(), now = Date.now(), fix = {}, dirty = false, cache = {};
+    Object.keys(v).forEach(function (key) {
+      var e = v[key], i1 = key.indexOf("|"), i2 = key.indexOf("|", i1 + 1);
+      if (!e || !e.p || i1 < 0 || i2 < 0) { delete v[key]; dirty = true; return; }
+      var k = key.slice(0, i1), sid = key.slice(i1 + 1, i2), pid = key.slice(i2 + 1);
+      if (!isSalesKey(k)) return;
+      if (tomb["pay|" + pid]) { delete v[key]; dirty = true; return; }
+      var cur = cache[k] || (cache[k] = idMap(localStorage.getItem(k)));
+      var bill = cur[sid];
+      if (!bill) { if (e.miss) { delete e.miss; dirty = true; } return; } /* poora bill hi nahi - us ka hisab alag (Recycle Bin) */
+      var there = (bill.payments || []).some(function (p) { return p && String(p.id) === pid; });
+      if (there) { if (e.miss) { delete e.miss; dirty = true; } return; }
+      if (!e.miss) { e.miss = now; dirty = true; return; }
+      if (now - e.miss < 90000) return;
+      ((fix[k] = fix[k] || {})[sid] = fix[k][sid] || []).push(e.p);
+      delete e.miss; dirty = true;
+    });
+    if (dirty) pvSave();
+    var back = 0, bills = [];
+    Object.keys(fix).forEach(function (k) {
+      var arr = jp(localStorage.getItem(k)); if (!Array.isArray(arr)) return;
+      var out = arr.map(function (b) {
+        if (!b || !fix[k][String(b.id)]) return b;
+        var nb = addPays(b, fix[k][String(b.id)]);
+        if (nb !== b) { back += nb.payments.length - (b.payments || []).length; bills.push("#" + (b.serial || "")); }
+        return nb;
+      });
+      if (back) localStorage.setItem(k, JSON.stringify(out));
+    });
+    if (back) { note("Bill " + bills.join(", ") + " ki " + back + " gum hui wasooli wapas aa gayi"); onRestored(); }
+    return back;
+  }
   /* har likhai par: tijori mein copy; jaan boojh kar delete ho to tomb */
   function watchWrite(k, v, prev, local) {
     try {
@@ -413,6 +491,11 @@
         return;
       }
       if (!WATCH.test(k)) return;
+      if (isSalesKey(k)) {
+        /* data saaf (Super Admin) - us mein hati wasooli wapas na aaye */
+        if (local && prev && window.rbClearing) { var rp = removedPays(prev, v); if (rp.length) window.rbPayTomb(rp); }
+        pvAdd(k, v);
+      }
       if (local && prev && (window.rbClearing || Date.now() - lastTouch < 15000)) {
         var gone = removedItems(prev, v), now = jp(v);
         if (gone.length && (window.rbClearing || gone.length > 30 || (Array.isArray(now) && now.length === 0))) {
@@ -455,7 +538,7 @@
       var legacy = !localStorage.getItem(VFLAG);
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
-        if (k && WATCH.test(k)) vAdd(k, localStorage.getItem(k), legacy);
+        if (k && WATCH.test(k)) { vAdd(k, localStorage.getItem(k), legacy); if (isSalesKey(k)) pvAdd(k, localStorage.getItem(k)); }
       }
       vFlush();
       if (legacy) rawSet(VFLAG, String(Date.now()));
@@ -849,7 +932,7 @@
         setTimeout(checkGone, 25000);
         setTimeout(function () { try { recoverOnce(); } catch (e) {} }, 6000);
         setTimeout(function () { try { vCheck(); } catch (e) {} }, 40000);
-        setInterval(function () { try { vCheck(); } catch (e) {} }, 60000);
+        setInterval(function () { try { vCheck(); } catch (e) {} try { pCheck(); } catch (e) {} }, 60000);
         setTimeout(function () { try { dailyBackup(); } catch (e) {} }, 60000);
         setTimeout(function () { try { if (window.rbAutoWapsi) window.rbAutoWapsi(note); } catch (e) {} }, 12000);
         setTimeout(function () { try { if (window.rbAutoWapsi) window.rbAutoWapsi(note); } catch (e) {} }, 40000); /* Version 276: Himmat ka clear hua data khud wapas (ek dafa) */

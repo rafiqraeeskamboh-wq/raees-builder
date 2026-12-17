@@ -1501,6 +1501,7 @@ function RaeesBuilderApp() {
     }
     if (coll === "advances" && item) {
       /* advance receipt delete: jin billon mein ye advance laga tha un se bhi hat jaye (baqaya wapas) */
+      if (window.rbPayTomb) { var advPids = []; sales.forEach(function (x) { (x && x.payments || []).forEach(function (pp) { if (pp && pp.fromAdvance === id) advPids.push(pp.id); }); }); window.rbPayTomb(advPids); }
       setSales(function (l) { return l.map(function (x) {
         var back = 0;
         var pays = (x.payments || []).filter(function (pp) { if (pp.fromAdvance === id) { back += Number(pp.amount) || 0; return false; } return true; });
@@ -1649,6 +1650,8 @@ function RaeesBuilderApp() {
         return nx;
       }); });
     }
+    /* jaan boojh kar wasooli delete - sab phones ko pata chale, "wasooli tijori" wapas na laye */
+    if (!newPay && window.rbPayTomb) window.rbPayTomb([payId]);
     setSales(function (l) {
       return l.map(function (s) {
         if (!s || s.id !== saleId) return s;
