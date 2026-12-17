@@ -4330,41 +4330,55 @@ function DayBookReport(p) {
   /* advance: jis ne liya us ki day book mein aaya; wapas kiya to jis ne diya us ki book se gaya.
      bill mein advance lagne par naqad nahi aata, is liye wo yahan dobara shumar nahi hota */
   (all.advances || []).forEach(function (x) {
-    if (mine(x.byName, x.by)) addIn(x.date, { advNo: String(x.no || ""), date: x.date, title: x.name || "-", part: "Advance mila (receipt #" + (x.no || "-") + ")" + (x.byName ? " - " + x.byName : ""), vno: "", amt: num(x.amount), fix: <RbSupFix coll="advances" item={x} label={"Advance receipt #" + (x.no || "-") + " - " + (x.name || "")} /> });
-    (x.returns || []).forEach(function (rt, ri) { if (mine(rt.byName, rt.by)) addOut(rt.date, { date: rt.date, title: x.name || "-", part: "Advance wapas (receipt #" + (x.no || "-") + ")" + (rt.byName ? " - " + rt.byName : ""), amt: num(rt.amount), fix: <RbSupFix item={rt} noAdvanced={true} label={"Advance wapas - " + (x.name || "")} onSave={function (n) { window.rbSuperApi.advReturn(x.id, ri, n); }} onDel={function () { window.rbSuperApi.advReturn(x.id, ri, null); }} /> }); });
+    if (mine(x.byName, x.by)) addIn(x.date, { tm: x.createdAt || x.at || "", advNo: String(x.no || ""), date: x.date, title: x.name || "-", part: "Advance mila (receipt #" + (x.no || "-") + ")" + (x.byName ? " - " + x.byName : ""), vno: "", amt: num(x.amount), fix: <RbSupFix coll="advances" item={x} label={"Advance receipt #" + (x.no || "-") + " - " + (x.name || "")} /> });
+    (x.returns || []).forEach(function (rt, ri) { if (mine(rt.byName, rt.by)) addOut(rt.date, { tm: rt.createdAt || rt.at || "", date: rt.date, title: x.name || "-", part: "Advance wapas (receipt #" + (x.no || "-") + ")" + (rt.byName ? " - " + rt.byName : ""), amt: num(rt.amount), fix: <RbSupFix item={rt} noAdvanced={true} label={"Advance wapas - " + (x.name || "")} onSave={function (n) { window.rbSuperApi.advReturn(x.id, ri, n); }} onDel={function () { window.rbSuperApi.advReturn(x.id, ri, null); }} /> }); });
   });
-  (all.returnLog || []).forEach(function (x) { if (num(x.refund) > 0 && mine(x.byName, x.createdBy)) addOut(x.date, { date: x.date, title: x.customerName || "-", part: "Maal wapsi - paise wapas (bill #" + (x.serial || "-") + ")" + (x.byName ? " - " + x.byName : ""), amt: num(x.refund), fix: <RbSupFix coll="returnLog" item={x} /> }); });
+  (all.returnLog || []).forEach(function (x) { if (num(x.refund) > 0 && mine(x.byName, x.createdBy)) addOut(x.date, { tm: x.createdAt || x.at || "", date: x.date, title: x.customerName || "-", part: "Maal wapsi - paise wapas (bill #" + (x.serial || "-") + ")" + (x.byName ? " - " + x.byName : ""), amt: num(x.refund), fix: <RbSupFix coll="returnLog" item={x} /> }); });
   (all.sales || []).forEach(function (s) { (s.payments || []).forEach(function (pay) { if (pay.fromAdvance) return; if (mine(pay.byName || (pay.by ? "" : s.createdByName), pay.by || s.createdBy)) addIn(pay.date, { sn: String(s.serial), date: pay.date, title: s.customerName || "-", part: "Cash Received" + (pay.note ? " (" + pay.note + ")" : "") + (pay.byName ? " - " + pay.byName : ""), vno: s.serial, amt: num(pay.amount), fix: pay.id ? <RbSupFix item={pay} noAdvanced={true} label={"Bill #" + s.serial + " wasooli - " + (s.customerName || "")} onSave={function (n) { window.rbSuperApi.salePay(s.id, pay.id, n); }} onDel={function () { window.rbSuperApi.salePay(s.id, pay.id, null); }} /> : null }); }); });
-  (all.supplierPayments || []).forEach(function (x) { if (mine(x.byName, x.by)) addOut(x.date, { date: x.date, title: supName[x.supplierId] || "-", part: (x.note || "Supplier Payment") + (x.byName ? " - " + x.byName : ""), amt: num(x.amount), fix: <RbSupFix coll="supplierPayments" item={x} label={"Supplier payment - " + (supName[x.supplierId] || "")} /> }); });
+  (all.supplierPayments || []).forEach(function (x) { if (mine(x.byName, x.by)) addOut(x.date, { tm: x.createdAt || x.at || "", date: x.date, title: supName[x.supplierId] || "-", part: (x.note || "Supplier Payment") + (x.byName ? " - " + x.byName : ""), amt: num(x.amount), fix: <RbSupFix coll="supplierPayments" item={x} label={"Supplier payment - " + (supName[x.supplierId] || "")} /> }); });
   (all.expenses || []).forEach(function (x) {
     if (x.transfer) {
       var tfix = <RbSupFix coll="expenses" item={x} label={"Cash transfer Rs " + rbMoney(x.amount)} />;
-      if (mine(x.name, x.to)) addIn(x.date, { date: x.date, title: x.from === "admin" ? "Admin" : "User", part: "Cash Transfer" + (x.name ? " (" + x.name + ")" : ""), vno: "", amt: num(x.amount), fix: tfix });
-      else if (mine(x.byName, x.from)) addOut(x.date, { date: x.date, title: x.to === "admin" ? "Admin" : "User", part: "Cash Transfer" + (x.name ? " (" + x.name + ")" : ""), amt: num(x.amount), fix: tfix });
+      if (mine(x.name, x.to)) addIn(x.date, { tm: x.createdAt || x.at || "", date: x.date, title: x.from === "admin" ? "Admin" : "User", part: "Cash Transfer" + (x.name ? " (" + x.name + ")" : ""), vno: "", amt: num(x.amount), fix: tfix });
+      else if (mine(x.byName, x.from)) addOut(x.date, { tm: x.createdAt || x.at || "", date: x.date, title: x.to === "admin" ? "Admin" : "User", part: "Cash Transfer" + (x.name ? " (" + x.name + ")" : ""), amt: num(x.amount), fix: tfix });
       return;
     }
-    if (mine(x.byName, x.by)) addOut(x.date, { date: x.date, title: x.detail || "-", part: "Kharcha" + (x.byName ? " - " + x.byName : ""), amt: num(x.amount), fix: <RbSupFix coll="expenses" item={x} label={"Kharcha - " + (x.detail || "")} /> });
+    if (mine(x.byName, x.by)) addOut(x.date, { tm: x.createdAt || x.at || "", date: x.date, title: x.detail || "-", part: "Kharcha" + (x.byName ? " - " + x.byName : ""), amt: num(x.amount), fix: <RbSupFix coll="expenses" item={x} label={"Kharcha - " + (x.detail || "")} /> });
   });
-  (all.labourPayments || []).forEach(function (x) { if (x.type === "advCut" || x.noCash) return; if (mine(x.byName, x.by)) addOut(x.date, { date: x.date, title: labName[x.labourerId] || "-", part: (x.type === "advance" ? "Labour bara advance" : "Labour payment") + (x.note ? " (" + x.note + ")" : "") + (x.byName ? " - " + x.byName : ""), amt: num(x.amount), fix: <RbSupFix coll="labourPayments" item={x} label={"Labour payment - " + (labName[x.labourerId] || "")} /> }); });
+  (all.labourPayments || []).forEach(function (x) { if (x.type === "advCut" || x.noCash) return; if (mine(x.byName, x.by)) addOut(x.date, { tm: x.createdAt || x.at || "", date: x.date, title: labName[x.labourerId] || "-", part: (x.type === "advance" ? "Labour bara advance" : "Labour payment") + (x.note ? " (" + x.note + ")" : "") + (x.byName ? " - " + x.byName : ""), amt: num(x.amount), fix: <RbSupFix coll="labourPayments" item={x} label={"Labour payment - " + (labName[x.labourerId] || "")} /> }); });
   /* Super Admin ke balance theek karne wali entries */
   (all.cashAdjust || []).forEach(function (x) {
     if (!mine(x.name, x.role)) return;
     var fx = <RbSupFix coll="cashAdjust" item={x} label={"Balance theek - Rs " + rbMoney(x.amount)} />;
     var nn = (x.note || "Super Admin ne balance badla") + " - farq Rs " + rbMoney(Math.abs(num(x.amount))) + (num(x.amount) > 0 ? " jama" : " kam");
-    if (num(x.amount) > 0) addIn(x.date, { date: x.date, title: "Super Admin", part: <b style={{ color: "#B0262B" }}>{nn}</b>, vno: "", amt: num(x.amount), fix: fx });
-    else addOut(x.date, { date: x.date, title: "Super Admin", part: <b style={{ color: "#B0262B" }}>{nn}</b>, amt: -num(x.amount), fix: fx });
+    if (num(x.amount) > 0) addIn(x.date, { tm: x.createdAt || x.at || "", date: x.date, title: "Super Admin", part: <b style={{ color: "#B0262B" }}>{nn}</b>, vno: "", amt: num(x.amount), fix: fx });
+    else addOut(x.date, { tm: x.createdAt || x.at || "", date: x.date, title: "Super Admin", part: <b style={{ color: "#B0262B" }}>{nn}</b>, amt: -num(x.amount), fix: fx });
   });
   /* naam wale cash transfer (dono store) */
   (all.transfers || []).forEach(function (x) {
     var nt = <RbSupFix coll="transfers" item={x} label={"Cash transfer " + x.fromName + " > " + x.toName} />;
     var nn = x.note ? " (" + x.note + ")" : "";
-    if (book && book.name && rbNm(x.toName) === rbNm(book.name)) addIn(x.date, { date: x.date, title: (x.fromRole === "admin" ? "Admin " : "User ") + x.fromName, part: "Cash Transfer mila - " + rbStoreOf(x.fromStore) + nn, vno: "", amt: num(x.amount), fix: nt });
-    else if (book && book.name && rbNm(x.fromName) === rbNm(book.name)) addOut(x.date, { date: x.date, title: (x.toRole === "admin" ? "Admin " : "User ") + x.toName, part: "Cash Transfer diya - " + rbStoreOf(x.toStore) + nn, amt: num(x.amount), fix: nt });
+    if (book && book.name && rbNm(x.toName) === rbNm(book.name)) addIn(x.date, { tm: x.createdAt || x.at || "", date: x.date, title: (x.fromRole === "admin" ? "Admin " : "User ") + x.fromName, part: "Cash Transfer mila - " + rbStoreOf(x.fromStore) + nn, vno: "", amt: num(x.amount), fix: nt });
+    else if (book && book.name && rbNm(x.fromName) === rbNm(book.name)) addOut(x.date, { tm: x.createdAt || x.at || "", date: x.date, title: (x.toRole === "admin" ? "Admin " : "User ") + x.toName, part: "Cash Transfer diya - " + rbStoreOf(x.toStore) + nn, amt: num(x.amount), fix: nt });
   });
-  rec.sort(byDate);
-  out.sort(byDate);
-  var cs = (storeAll.sales || []).filter(function (x) { return !x.isOpening && inR(x.date) && mine(x.createdByName, x.createdBy); }).sort(byDate);
-  var cp = (storeAll.purchases || []).filter(function (x) { return inR(x.date) && mine(x.byName, x.by); }).sort(byDate);
+  /* Version 356: aik din ke andar - pehle saare bill number tarteeb se (490, 491, 492...), phir baqi entries
+     (kharcha, advance, transfer) jis waqt dali usi tarteeb se, upar neeche na hon */
+  function dayOrder(list) {
+    list.forEach(function (x, ix) { x._ix = ix; });
+    list.sort(function (m, n) {
+      var d = String(m.date || "").localeCompare(String(n.date || "")); if (d) return d;
+      var mb = m.sn ? 1 : 0, nb = n.sn ? 1 : 0;
+      if (mb !== nb) return nb - mb;
+      if (mb) return (Number(m.sn) || 0) - (Number(n.sn) || 0) || (m._ix - n._ix);
+      var mt = String(m.tm || ""), nt = String(n.tm || "");
+      if (mt && nt && mt !== nt) return mt.localeCompare(nt);
+      return m._ix - n._ix;
+    });
+  }
+  dayOrder(rec);
+  dayOrder(out);
+  var cs = (storeAll.sales || []).filter(function (x) { return !x.isOpening && inR(x.date) && mine(x.createdByName, x.createdBy); }).sort(function (m, n) { return byDate(m, n) || ((Number(m.serial) || 0) - (Number(n.serial) || 0)); });
+  var cp = (storeAll.purchases || []).filter(function (x) { return inR(x.date) && mine(x.byName, x.by); }).sort(function (m, n) { return byDate(m, n) || String(m.createdAt || "").localeCompare(String(n.createdAt || "")); });
 
   var recT = rec.reduce(function (n, x) { return n + x.amt; }, 0);
   var outT = out.reduce(function (n, x) { return n + x.amt; }, 0);
