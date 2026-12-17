@@ -3028,7 +3028,7 @@ function editStockEntry(id, qty, date) {
           /* Version 353: edit mein advance barhaya (jaise #494 mein 10,000) - pehle sirf bill ki raqam badalti thi,
              wasooli nahi banti thi, is liye kisi ke khate / Day Book mein nahi aata tha. ab jis ne edit kiya us ki wasooli */
           var supEd = rbIsSuper();
-          updated.payments = (s.payments || []).concat([{ id: rbUid(), amount: (Number(updated.advance) || 0) - paidSum, date: rbToday() < String(updated.date || "") ? updated.date : rbToday(),
+          updated.payments = (s.payments || []).concat([{ id: rbUid(), amount: (Number(updated.advance) || 0) - paidSum, date: rbToday(),
             by: supEd ? (s.createdBy || "accountant") : role, byName: supEd ? (s.createdByName || "") : rbSessionName(), note: "Bill edit mein advance" }]);
         }
         return updated;
@@ -3136,7 +3136,8 @@ function editStockEntry(id, qty, date) {
     }
     var serial = wantSerial > 0 ? wantSerial : nextSerial;
     setFillSerial(null);
-    var payments = sale.advance > 0 ? [{ id: rbUid(), amount: sale.advance, date: sale.date, by: role, byName: rbSessionName() }] : [];
+    /* Version 354: jis ne paise liye (bill banane wala) us ki Day Book mein, aaj ki date par - jab paise haath mein aaye */
+    var payments = sale.advance > 0 ? [{ id: rbUid(), amount: sale.advance, date: rbToday(), by: role, byName: rbSessionName() }] : [];
     var full = Object.assign({}, sale, { id: rbUid(), serial: serial, payments: payments, createdBy: role, createdByName: rbSessionName(), createdAt: new Date().toISOString() });
     /* is customer ka advance ho to khud bill mein lag jaye */
     if (!full.isOpening && typeof rbCustKey === "function") {
@@ -3241,13 +3242,14 @@ function editStockEntry(id, qty, date) {
       var newDues = Math.max(0, newTotal - newAdvance);
       /* 1 rupay se kam bacha (point) ho to wo bhi khatam - bill nil */
       if (newDues > 0 && newDues < 1) { disc += newDues; newTotal = Math.max(0, newTotal - newDues); newAdvance = Math.min(newTotal, newAdvance); newDues = 0; }
-      var payments = (s.payments || []).concat([{ id: rbUid(), amount: amt, discount: disc, date: date || rbToday(), by: role, byName: rbSessionName(), note: String(note || "").trim() }]);
+      /* Version 354: wasooli hamesha aaj ki date par, jis ne li us ki Day Book mein */
+      var payments = (s.payments || []).concat([{ id: rbUid(), amount: amt, discount: disc, date: rbToday(), by: role, byName: rbSessionName(), note: String(note || "").trim() }]);
       updated = Object.assign({}, s, { totalBill: newTotal, discount: Number(s.discount || 0) + disc, advance: newAdvance, dues: newDues, payments: payments });
       return updated;
     });
     setSales(nextSales);
     showToast(t("recordPayment"));
-    if (updated) logActivity("payment_collected", updated.customerName + " — Rs " + rbMoney(amt), { saleId: saleId, serial: updated.serial, amount: amt, payDate: date || rbToday() });
+    if (updated) logActivity("payment_collected", updated.customerName + " — Rs " + rbMoney(amt), { saleId: saleId, serial: updated.serial, amount: amt, payDate: rbToday() });
     return updated;
   }
 

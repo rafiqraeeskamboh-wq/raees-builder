@@ -1266,9 +1266,8 @@ function AddStockModal(p) {
           <div style={{ fontSize: 10, color: "#A39C8A", marginTop: 8 }}>{t("purchaseNote")}</div>
         </div>
       ) : null}
-      <Field label={t("date")}>
-        <input type="date" value={date} onChange={function (e) { setDate(e.target.value); }} style={rbInput()} />
-      </Field>
+      {/* Version 354: wasooli hamesha aaj ki date par - jis ne li us ki Day Book mein */}
+      <div style={{ fontSize: 12, fontWeight: 700, color: "#D8CDA9", marginBottom: 10 }}>Date: {rbDate(rbToday())} (aaj) - wasooli aap ki Day Book mein jayegi</div>
       <button disabled={!canSave} onClick={function () {
         p.onSave(qty, date, bought ? { supplierId: supId, amount: Number(amount) || 0, store: bStore } : null);
       }} style={{
