@@ -3110,6 +3110,32 @@ function RbPartyModal(p) {
   );
 }
 
+/* Super Admin: aik din ki saari stock entries (Garder ya Slab) ek dafa mein dusri date par */
+function RbShiftDayModal(p) {
+  var t = p.t;
+  function dayBack(d, n) { var x = new Date(d + "T00:00:00"); x.setDate(x.getDate() - n); return isoOf(x); }
+  var a = React.useState(rbToday()), from = a[0], setFrom = a[1];
+  var b = React.useState(dayBack(rbToday(), 1)), to = b[0], setTo = b[1];
+  var list = (p.stockLog || []).filter(function (e) { return e && e.category === p.cat && !e.isOpening && e.date === from; });
+  var tot = list.reduce(function (n, e) { return n + (Number(e.qty) || 0); }, 0);
+  var catName = p.cat === "garden" ? "Garder" : "Slab";
+  var ok = list.length > 0 && to && to !== from;
+  var inp = Object.assign({}, rbInput(), { fontSize: 14 });
+  return (
+    <ModalShell onClose={p.onClose} title={catName + " - poora din dusri date par"}>
+      <div style={{ fontSize: 12, color: "#D8CDA9", marginBottom: 10 }}>Jis din ghalat chadha (jaise aaj), us din ki saari {catName} entries, un ki mazdoori aur cement samait, sahi date par chali jayengi.</div>
+      <Field label={"Ghalat date (abhi yahan hain)"}><input type="date" value={from} onChange={function (e) { setFrom(e.target.value); }} style={inp} /></Field>
+      <Field label={"Sahi date (yahan le jayein)"}><input type="date" value={to} onChange={function (e) { setTo(e.target.value); }} style={inp} /></Field>
+      <div style={{ background: TC.paper, borderRadius: 8, padding: "8px 10px", marginBottom: 10, color: TC.ink }}>
+        <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 4 }}>{rbDate(from)} ki {catName} entries: {list.length} (kul {tot} nagg)</div>
+        {list.length ? list.map(function (e) { return <div key={e.id} className="rb-mono" style={{ fontSize: 11.5, display: "flex", justifyContent: "space-between", borderTop: "1px solid #E4DCC5", padding: "2px 0" }}><span>{variantLabel(t, e.category, e.variant)}{e.byName ? " · " + e.byName : ""}</span><span>{e.qty}</span></div>; })
+          : <div style={{ fontSize: 11.5, color: "#8A8170" }}>Is date par koi {catName} entry nahi</div>}
+      </div>
+      <button disabled={!ok} onClick={function () { if (window.confirm(list.length + " " + catName + " entries (" + tot + " nagg) " + rbDate(from) + " se " + rbDate(to) + " par le jayein?")) p.onShift(from, to); }}
+        style={{ width: "100%", padding: "12px", borderRadius: 10, border: "none", background: ok ? TC.garden : "#5A5546", color: TC.cream, fontSize: 14, fontWeight: 800, cursor: ok ? "pointer" : "default" }}>{rbDate(to)} par le jayein</button>
+    </ModalShell>
+  );
+}
 function StockTab(p) {
   var t = p.t, stockLog = p.stockLog, stockTotals = p.stockTotals, remainingFor = p.remainingFor;
   var variantsFor = p.variantsFor, onAddStock = p.onAddStock, onAddVariant = p.onAddVariant, onEditStock = p.onEditStock, onDeleteStock = p.onDeleteStock;
@@ -3122,6 +3148,7 @@ function StockTab(p) {
   var a = React.useState("garden"), cat = a[0], setCat = a[1];
   var b = React.useState(null), addingFor = b[0], setAddingFor = b[1];
   var h = React.useState(null), historyFor = h[0], setHistoryFor = h[1];
+  var shS = React.useState(false), shiftOpen = shS[0], setShiftOpen = shS[1];
   var c = React.useState(false), addingVariant = c[0], setAddingVariant = c[1];
   var bk = React.useState(function () { return !!rbUiGet("open:bulkstock", false); }), bulkOpen = bk[0], setBulkOpen = bk[1];
   var osk = React.useState(false), openStockOpen = osk[0], setOpenStockOpen = osk[1];
@@ -3220,6 +3247,10 @@ function StockTab(p) {
       {isSuperAdm ? (
         <button onClick={function () { if (cat === "cement") { if (p.onSaveMaterialOpening) setMatOpenOpen(true); } else setOpenStockOpen(true); }} style={{ width: "100%", marginBottom: 10, padding: "11px", borderRadius: 14, border: "1.5px dashed " + TC.amber, background: "rgba(184,121,30,0.08)", color: TC.amber, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Opening stock (purana stock) darj karein - {cat === "cement" ? "Cement" : t(cat)} - Super Admin</button>
       ) : null}
+      {p.onShiftStockDay && cat !== "cement" ? (
+        <button onClick={function () { setShiftOpen(true); }} style={{ width: "100%", marginBottom: 10, padding: "11px", borderRadius: 14, border: "1.5px dashed #9DB0D6", background: "rgba(157,176,214,0.08)", color: "#C9D6F0", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Ghalat date wali entries - poora din dusri date par ({cat === "garden" ? "Garder" : "Slab"})</button>
+      ) : null}
+      {shiftOpen ? <RbShiftDayModal t={t} cat={cat} stockLog={stockLog} onClose={function () { setShiftOpen(false); }} onShift={function (f, to) { var n = p.onShiftStockDay(cat, f, to); if (n) setShiftOpen(false); }} /> : null}
       {openStockOpen ? <RbOpeningStockModal t={t} variantsFor={variantsFor} startCat={cat === "cement" ? "garden" : cat} onClose={function () { setOpenStockOpen(false); }} onSave={function (rows, d) { p.onAddOpeningStock(rows, d); rbDraftClear("openingstock"); setOpenStockOpen(false); }} /> : null}
       {matOpenOpen && p.onSaveMaterialOpening ? <RbMaterialOpeningModal only={cat === "cement" ? "cement" : null} t={t} materials={p.materials || []} value={p.materialOpening || {}} onClose={function () { setMatOpenOpen(false); }} onSave={function (m, d) { p.onSaveMaterialOpening(m, d); setMatOpenOpen(false); }} /> : null}
       {/* sirf list - seedhi khuli (Aaya, Gaya, Maujood); har size ke saath History */}

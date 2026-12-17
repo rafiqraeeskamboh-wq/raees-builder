@@ -1528,6 +1528,39 @@ function RaeesBuilderApp() {
     setStockLog(function (a) { return a.map(function (e) { return e && e.id === id ? Object.assign({}, e, { qty: nq, date: nd }) : e; }); });
     showToast("Stock entry theek ho gayi"); logActivity("super_edit", "Stock " + variantLabel(t, tg.category, tg.variant) + " " + tg.qty + " -> " + nq);
   }
+  /* Version 351: Super Admin - aik din ki saari stock entries (jaise Garder) dusri date par, un ki mazdoori aur kharid samait.
+     garder bharai din ki ek hoti hai: nayi date par pehle se ho to usi mein jur jaye */
+  function superShiftStockDay(cat, from, to) {
+    if (role !== "admin" || !rbIsSuper() || !from || !to || from === to) return 0;
+    var ids = {}, purIds = {}, n = 0;
+    stockLog.forEach(function (e) { if (e && e.category === cat && !e.isOpening && e.date === from) { ids[e.id] = 1; if (e.purchaseId) purIds[e.purchaseId] = 1; n++; } });
+    if (!n) return 0;
+    var moveAllGarder = cat === "garden" && !stockLog.some(function (e) { return e && e.category === "garden" && !e.isOpening && !e.supplierId && e.date === from && !ids[e.id]; });
+    setStockLog(function (a) { return a.map(function (e) { return e && ids[e.id] ? Object.assign({}, e, { date: to }) : e; }); });
+    setPurchases(function (a) { return a.map(function (x) { return x && purIds[x.id] ? Object.assign({}, x, { date: to }) : x; }); });
+    setLabourWork(function (a) {
+      var out = a.map(function (x) {
+        if (!x || !x.auto || x.src !== "stock") return x;
+        if (ids[x.srcId] && !x.dayBharai) return Object.assign({}, x, { date: to });
+        return x;
+      });
+      if (cat === "garden" && moveAllGarder) {
+        var moving = out.filter(function (x) { return x && x.kind === "garder" && x.dayBharai && x.date === from; });
+        moving.forEach(function (mv) {
+          var tgt = null; out.forEach(function (x) { if (!tgt && x && x !== mv && x.kind === "garder" && x.dayBharai && x.date === to && x.labourerId === mv.labourerId) tgt = x; });
+          if (tgt) {
+            out = out.map(function (x) { return x === tgt ? Object.assign({}, x, { pieces: (Number(x.pieces) || 0) + (Number(mv.pieces) || 0), note: (x.note ? x.note + ", " : "") + (mv.note || "") }) : x; }).filter(function (x) { return x !== mv; });
+          } else {
+            out = out.map(function (x) { return x === mv ? Object.assign({}, x, { date: to }) : x; });
+          }
+        });
+      }
+      return out;
+    });
+    showToast(n + " entries " + rbDate(from) + " se " + rbDate(to) + " par chali gayin");
+    logActivity("super_edit", "Stock " + cat + " " + n + " entries " + from + " -> " + to);
+    return n;
+  }
   function superDeleteStock(id) {
     if (role !== "admin" || !rbIsSuper()) return;
     var tg = null; stockLog.forEach(function (e) { if (e && e.id === id) tg = e; });
@@ -1823,7 +1856,7 @@ function RaeesBuilderApp() {
 
   function stockTabEl(mode) {
     return <StockTab mode={mode} cementLedgerRows={cementLedgerRows} t={t} parties={parties} partyLog={partyLog} onAddParty={rbIsSuper() ? null : addParty} onAddPartyEntry={rbIsSuper() ? null : addPartyEntry} canEdit={role === "admin"} canAdd={role === "admin" || can("stockAdd")} canSupplier={role === "admin" || can("supplier")} cementTotals={cementTotals} materials={materials} materialTotals={materialTotals} onAddMaterial={addMaterial} onEditMaterial={(role === "admin" || rbIsSuper()) ? editMaterial : null} onDeleteMaterial={(role === "admin" || rbIsSuper()) ? deleteMaterial : null} isAdmin={role === "admin"} suppliers={suppliers} supplierTotals={supplierTotals} onAddSupplier={addSupplier} onAddPurchase={addPurchase} purchases={storePurchases} onPaySupplier={addSupplierPayment} onRenameSupplier={renameSupplier} onSetSupplierOpening={setSupplierOpening} stockLog={stockLog} stockTotals={stockTotals} remainingFor={remainingFor}
-          variantsFor={variantsFor} onAddStock={addStockEntry} onAddOpeningStock={addOpeningStock} materialOpening={materialOpening} onSaveMaterialOpening={saveMaterialOpening} onSetMaterialStock={rbIsSuper() ? superSetMaterialStock : null} labourPreview={labourPreviewFor} stockReport={stockReport} stockLedgerRows={stockLedgerRows} onAddVariant={addCustomVariant} onEditVariant={editVariant} onDeleteVariant={deleteVariant} onEditStock={editStockEntry} onDeleteStock={deleteStockEntry} onVerifyStock={verifyStockEntry}
+          variantsFor={variantsFor} onAddStock={addStockEntry} onAddOpeningStock={addOpeningStock} materialOpening={materialOpening} onSaveMaterialOpening={saveMaterialOpening} onSetMaterialStock={rbIsSuper() ? superSetMaterialStock : null} labourPreview={labourPreviewFor} stockReport={stockReport} stockLedgerRows={stockLedgerRows} onAddVariant={addCustomVariant} onEditVariant={editVariant} onDeleteVariant={deleteVariant} onEditStock={editStockEntry} onDeleteStock={deleteStockEntry} onShiftStockDay={rbIsSuper() && role === "admin" ? superShiftStockDay : null} onVerifyStock={verifyStockEntry}
           pendingCement={pendingCement} onOpenCement={function () { setCementNextTab(null); setCementPromptOpen(true); }} />;
   }
   /* cement ka ledger: aaya = purana stock + supplier se kharid (isi store ki), gaya = stock banane mein lagi bori */
