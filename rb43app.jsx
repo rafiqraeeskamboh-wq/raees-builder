@@ -1178,6 +1178,21 @@ function RaeesBuilderApp() {
   var maxBillSerial = 0;
   (sales || []).forEach(function (s) { if (s && !s.isOpening) { var n = Number(s.serial) || 0; if (n > maxBillSerial) maxBillSerial = n; } });
   var nextSerial = Math.max(Number(nextSerialSaved) || 1, maxBillSerial + 1);
+  /* Version 353: jin billon (13 Dec se) mein advance likha hai magar us ki wasooli nahi bani (edit wali kharabi, jaise #494)
+     un ki wasooli bana do - us bande ke khate / Day Book mein aa jaye. id pakki (fixadv-bill) - do phone do dafa na banayein */
+  React.useEffect(function () {
+    /* sirf woh bill jin mein naqad wasooli koi bhi nahi (warna do dafa ka khatra) */
+    function cashless(s) { return !(s.payments || []).some(function (py) { return py && !py.fromAdvance && Number(py.amount) > 0; }); }
+    var need = (sales || []).some(function (s) { return rbAdvGap(s) >= 1 && cashless(s); });
+    if (!need) return;
+    setSales(function (l) { return l.map(function (s) {
+      var gap = rbAdvGap(s); if (gap < 1 || !cashless(s)) return s;
+      var pid = "fixadv-" + s.id;
+      if ((s.payments || []).some(function (py) { return py && py.id === pid; })) return s;
+      var ue = s.userEditedBy ? { by: "accountant", byName: s.userEditedBy } : { by: s.createdBy || "accountant", byName: s.createdByName || "" };
+      return Object.assign({}, s, { payments: (s.payments || []).concat([{ id: pid, amount: gap, date: String(s.userEditedAt || s.date || "").slice(0, 10) || s.date, by: ue.by, byName: ue.byName, note: "Bill mein advance" }]) });
+    }); });
+  }, [sales]);
   var gpS = React.useState(function () { return rbGet("gate-passes", []); }), gatePasses = gpS[0], setGatePasses = gpS[1];
   /* kis bill ka pehla gate pass sirf extra garder / slab wala hai (numbering ke liye) */
   (function () {
@@ -3009,6 +3024,12 @@ function editStockEntry(id, qty, date) {
         if (paidSum > (Number(updated.advance) || 0)) {
           var fixedAdv = Math.min(tb, paidSum);
           updated.advance = fixedAdv; updated.dues = Math.max(0, tb - fixedAdv); updated.paidInFull = updated.dues <= 0;
+        } else if ((Number(updated.advance) || 0) - paidSum >= 1) {
+          /* Version 353: edit mein advance barhaya (jaise #494 mein 10,000) - pehle sirf bill ki raqam badalti thi,
+             wasooli nahi banti thi, is liye kisi ke khate / Day Book mein nahi aata tha. ab jis ne edit kiya us ki wasooli */
+          var supEd = rbIsSuper();
+          updated.payments = (s.payments || []).concat([{ id: rbUid(), amount: (Number(updated.advance) || 0) - paidSum, date: rbToday() < String(updated.date || "") ? updated.date : rbToday(),
+            by: supEd ? (s.createdBy || "accountant") : role, byName: supEd ? (s.createdByName || "") : rbSessionName(), note: "Bill edit mein advance" }]);
         }
         return updated;
       });

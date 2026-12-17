@@ -362,6 +362,12 @@ function RbAreaSubtotals(p) {
   );
 }
 function rbExtraDesc(it) { var d = String((it && it.desc) || ""); if (it && (it.category === "garden" || it.category === "slab") && !/^extra/i.test(d)) return "Extra " + d; return d; }
+/* bill mein advance zyada, wasooli (payments) kam - farq (13 Dec ke naye hisab wale billon mein) */
+function rbAdvGap(s) {
+  if (!s || s.isOpening || String(s.date || "") < "2026-12-13") return 0;
+  var paid = (s.payments || []).reduce(function (n, py) { return n + (Number(py && py.amount) || 0); }, 0);
+  return Math.round(((Number(s.advance) || 0) - paid) * 100) / 100;
+}
 function rbGet(key, def) {
   try {
     var r = localStorage.getItem(rbKey(key));
