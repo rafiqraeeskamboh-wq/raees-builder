@@ -925,6 +925,7 @@
         if (snap.empty) uploadAll();
         readyToPush = true;
         pushFn = push;
+        window.rbCloudReady = true; /* Version 355: app ki khud-ba-khud marammat (jaise advance wasooli) sirf ab chale */
         logoutBtn(auth);
         showApp();
         var fl = flushPending();

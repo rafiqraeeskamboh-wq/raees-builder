@@ -1180,7 +1180,11 @@ function RaeesBuilderApp() {
   var nextSerial = Math.max(Number(nextSerialSaved) || 1, maxBillSerial + 1);
   /* Version 353: jin billon (13 Dec se) mein advance likha hai magar us ki wasooli nahi bani (edit wali kharabi, jaise #494)
      un ki wasooli bana do - us bande ke khate / Day Book mein aa jaye. id pakki (fixadv-bill) - do phone do dafa na banayein */
+  var rtS = React.useState(0), repairTick = rtS[0], setRepairTick = rtS[1];
   React.useEffect(function () {
+    /* Version 355: cloud ka data aane se PEHLE likhne se app baar baar reload hoti thi ("update ho raha hai" khatam nahi hota tha).
+       ab pehle cloud tayyar ho, phir marammat */
+    if (!window.rbCloudReady) { var tmw = setTimeout(function () { setRepairTick(function (x) { return x + 1; }); }, 4000); return function () { clearTimeout(tmw); }; }
     /* sirf woh bill jin mein naqad wasooli koi bhi nahi (warna do dafa ka khatra) */
     function cashless(s) { return !(s.payments || []).some(function (py) { return py && !py.fromAdvance && Number(py.amount) > 0; }); }
     var need = (sales || []).some(function (s) { return rbAdvGap(s) >= 1 && cashless(s); });
@@ -1192,7 +1196,7 @@ function RaeesBuilderApp() {
       var ue = s.userEditedBy ? { by: "accountant", byName: s.userEditedBy } : { by: s.createdBy || "accountant", byName: s.createdByName || "" };
       return Object.assign({}, s, { payments: (s.payments || []).concat([{ id: pid, amount: gap, date: String(s.userEditedAt || s.date || "").slice(0, 10) || s.date, by: ue.by, byName: ue.byName, note: "Bill mein advance" }]) });
     }); });
-  }, [sales]);
+  }, [sales, repairTick]);
   var gpS = React.useState(function () { return rbGet("gate-passes", []); }), gatePasses = gpS[0], setGatePasses = gpS[1];
   /* kis bill ka pehla gate pass sirf extra garder / slab wala hai (numbering ke liye) */
   (function () {
