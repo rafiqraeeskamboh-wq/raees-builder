@@ -1219,6 +1219,28 @@ function RaeesBuilderApp() {
   var cnS = React.useState(function () { return rbGet("cat-names", {}); }), catNames = cnS[0], setCatNames = cnS[1];
   var alS = React.useState(function () { return rbGet("activity-log", []); }), activityLog = alS[0], setActivityLog = alS[1];
   var rlS = React.useState(function () { return rbGet("returns", []); }), returnLog = rlS[0], setReturnLog = rlS[1];
+  /* Version 357: jin edit hue billon (13 Dec se, jaise #500) mein bill ki wasooli kam hui magar Day Book mein purani (zyada) raqam
+     reh gayi - us bande ki naqad wasooli bill ke barabar kar do. sirf edit wale bill; maal wapsi ke wapas diye paise shumar */
+  React.useEffect(function () {
+    if (!window.rbCloudReady) return;
+    function over(s) {
+      if (!s || s.isOpening || String(s.date || "") < "2026-12-13") return 0;
+      var net = rbNetCash(s, returnLog);
+      /* edit hua bill, ya jis mein bill ki kul raqam se bhi zyada wasooli likhi ho (jaise #500: bill 4500, Day Book mein zyada) */
+      if (!(s.userEdited || s.editedAt) && !(net - (Number(s.totalBill) || 0) >= 1)) return 0;
+      return Math.round((net - (Number(s.advance) || 0)) * 100) / 100;
+    }
+    if (!(sales || []).some(function (s) { return over(s) >= 1; })) return;
+    var fixed = [];
+    setSales(function (l) { return l.map(function (s) {
+      var ex = over(s); if (ex < 1) return s;
+      var cut = rbCutPays(s.payments, ex, s.userEditedBy || s.editedBy || "");
+      if (!(cut.done > 0)) return s;
+      fixed.push("#" + s.serial);
+      return Object.assign({}, s, { payments: cut.list });
+    }); });
+    setTimeout(function () { if (fixed.length) showToast("Bill " + fixed.join(", ") + " ki edit wali raqam Day Book mein theek ho gayi"); }, 300);
+  }, [sales, returnLog, repairTick]);
   /* dusri factory se len-den: hum ne maal liya (aaya) / unhon ne liya (gaya) - fotwari hisaab */
   var ptS = React.useState(function () { return rbGet("parties", []); }), parties = ptS[0], setParties = ptS[1];
   var plS = React.useState(function () { return rbGet("party-log", []); }), partyLog = plS[0], setPartyLog = plS[1];
@@ -3022,19 +3044,28 @@ function editStockEntry(id, qty, date) {
           advance: sale.advance, dues: sale.dues, paidInFull: sale.paidInFull,
           serial: wantSerial > 0 ? wantSerial : s.serial
         });
-        /* jo wasooli (advance receipt samait) is bill mein usi date ko jama ho chuki hai, wo edit se gum na ho */
-        var paidSum = (s.payments || []).reduce(function (a, py) { return a + (Number(py && py.amount) || 0); }, 0);
+        updated.editedAt = new Date().toISOString(); updated.editedBy = rbSessionName() || "";
         var tb = Number(updated.totalBill) || 0;
-        if (paidSum > (Number(updated.advance) || 0)) {
-          var fixedAdv = Math.min(tb, paidSum);
-          updated.advance = fixedAdv; updated.dues = Math.max(0, tb - fixedAdv); updated.paidInFull = updated.dues <= 0;
-        } else if ((Number(updated.advance) || 0) - paidSum >= 1) {
-          /* Version 353: edit mein advance barhaya (jaise #494 mein 10,000) - pehle sirf bill ki raqam badalti thi,
-             wasooli nahi banti thi, is liye kisi ke khate / Day Book mein nahi aata tha. ab jis ne edit kiya us ki wasooli */
+        /* Version 357: wasooli ka hisab - edit form khulne ke baad jitna advance badla (farq), utna hi.
+           (form khulne ke baad kisi aur phone par wasooli hui ho to wo gum na ho). paid in full = poora bill */
+        var curAdv = Number(s.advance) || 0;
+        var target = sale.origAdvance != null ? curAdv + ((Number(sale.advance) || 0) - (Number(sale.origAdvance) || 0)) : (Number(sale.advance) || 0);
+        if (sale.paidInFull) target = tb;
+        target = Math.max(0, Math.min(tb, Math.round(target * 100) / 100));
+        var netCash = rbNetCash(s, returnLog);
+        if (target - netCash >= 1) {
+          /* Version 353: edit mein advance barhaya (jaise #494 mein 10,000) - jis ne edit kiya us ki wasooli, aaj ki date */
           var supEd = rbIsSuper();
-          updated.payments = (s.payments || []).concat([{ id: rbUid(), amount: (Number(updated.advance) || 0) - paidSum, date: rbToday(),
+          updated.payments = (s.payments || []).concat([{ id: rbUid(), amount: Math.round((target - netCash) * 100) / 100, date: rbToday(),
             by: supEd ? (s.createdBy || "accountant") : role, byName: supEd ? (s.createdByName || "") : rbSessionName(), note: "Bill edit mein advance" }]);
+        } else if (netCash - target >= 1) {
+          /* Version 357: edit mein bill / wasooli kam hui (jaise #500) - pehle bill badal jata magar Day Book mein purani raqam rehti thi.
+             ab naqad wasooli utni kam - Day Book / ledger mein fauran. advance receipt wali raqam is tarah kam nahi hoti */
+          var cut = rbCutPays(s.payments, netCash - target, rbSessionName() || "");
+          updated.payments = cut.list;
+          target = Math.max(target, Math.min(tb, netCash - cut.done));
         }
+        updated.advance = target; updated.dues = Math.max(0, tb - target); updated.paidInFull = updated.dues <= 0;
         return updated;
       });
       setSales(nextSales);

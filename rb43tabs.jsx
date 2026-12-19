@@ -408,7 +408,7 @@ function NewSaleTab(p) {
       labourTotal: labourTotal, itemsTotal: itemsTotal, totalBill: totalBill,
       discount: discount, advance: advance, dues: dues, paidInFull: paidInFull
     };
-    if (isEditing) payload.editId = editingSale.id;
+    if (isEditing) { payload.editId = editingSale.id; payload.origAdvance = Number(editingSale.advance) || 0; }
     onSave(payload);
     setSubmitting(false);
     resetForm();
@@ -4334,7 +4334,7 @@ function DayBookReport(p) {
     (x.returns || []).forEach(function (rt, ri) { if (mine(rt.byName, rt.by)) addOut(rt.date, { tm: rt.createdAt || rt.at || "", date: rt.date, title: x.name || "-", part: "Advance wapas (receipt #" + (x.no || "-") + ")" + (rt.byName ? " - " + rt.byName : ""), amt: num(rt.amount), fix: <RbSupFix item={rt} noAdvanced={true} label={"Advance wapas - " + (x.name || "")} onSave={function (n) { window.rbSuperApi.advReturn(x.id, ri, n); }} onDel={function () { window.rbSuperApi.advReturn(x.id, ri, null); }} /> }); });
   });
   (all.returnLog || []).forEach(function (x) { if (num(x.refund) > 0 && mine(x.byName, x.createdBy)) addOut(x.date, { tm: x.createdAt || x.at || "", date: x.date, title: x.customerName || "-", part: "Maal wapsi - paise wapas (bill #" + (x.serial || "-") + ")" + (x.byName ? " - " + x.byName : ""), amt: num(x.refund), fix: <RbSupFix coll="returnLog" item={x} /> }); });
-  (all.sales || []).forEach(function (s) { (s.payments || []).forEach(function (pay) { if (pay.fromAdvance) return; if (mine(pay.byName || (pay.by ? "" : s.createdByName), pay.by || s.createdBy)) addIn(pay.date, { sn: String(s.serial), date: pay.date, title: s.customerName || "-", part: "Cash Received" + (pay.note ? " (" + pay.note + ")" : "") + (pay.byName ? " - " + pay.byName : ""), vno: s.serial, amt: num(pay.amount), fix: pay.id ? <RbSupFix item={pay} noAdvanced={true} label={"Bill #" + s.serial + " wasooli - " + (s.customerName || "")} onSave={function (n) { window.rbSuperApi.salePay(s.id, pay.id, n); }} onDel={function () { window.rbSuperApi.salePay(s.id, pay.id, null); }} /> : null }); }); });
+  (all.sales || []).forEach(function (s) { (s.payments || []).forEach(function (pay) { if (pay.fromAdvance) return; if (mine(pay.byName || (pay.by ? "" : s.createdByName), pay.by || s.createdBy)) addIn(pay.date, { sn: String(s.serial), date: pay.date, title: s.customerName || "-", part: "Cash Received" + (pay.note ? " (" + pay.note + ")" : "") + (pay.byName ? " - " + pay.byName : "") + (pay.cutFrom != null ? " [bill edit: Rs " + rbMoney(pay.cutFrom) + " se kam kiya" + (pay.cutBy ? " - " + pay.cutBy : "") + "]" : ""), vno: s.serial, amt: num(pay.amount), fix: pay.id ? <RbSupFix item={pay} noAdvanced={true} label={"Bill #" + s.serial + " wasooli - " + (s.customerName || "")} onSave={function (n) { window.rbSuperApi.salePay(s.id, pay.id, n); }} onDel={function () { window.rbSuperApi.salePay(s.id, pay.id, null); }} /> : null }); }); });
   (all.supplierPayments || []).forEach(function (x) { if (mine(x.byName, x.by)) addOut(x.date, { tm: x.createdAt || x.at || "", date: x.date, title: supName[x.supplierId] || "-", part: (x.note || "Supplier Payment") + (x.byName ? " - " + x.byName : ""), amt: num(x.amount), fix: <RbSupFix coll="supplierPayments" item={x} label={"Supplier payment - " + (supName[x.supplierId] || "")} /> }); });
   (all.expenses || []).forEach(function (x) {
     if (x.transfer) {
@@ -4366,10 +4366,11 @@ function DayBookReport(p) {
   function dayOrder(list) {
     list.forEach(function (x, ix) { x._ix = ix; });
     list.sort(function (m, n) {
-      var d = String(m.date || "").localeCompare(String(n.date || "")); if (d) return d;
+      /* Version 358: bill hamesha number ki tarteeb se (497, 498, 499, 500) - chahe wasooli kisi bhi din aayi ho; phir baqi entries */
       var mb = m.sn ? 1 : 0, nb = n.sn ? 1 : 0;
       if (mb !== nb) return nb - mb;
-      if (mb) return (Number(m.sn) || 0) - (Number(n.sn) || 0) || (m._ix - n._ix);
+      if (mb) return (Number(m.sn) || 0) - (Number(n.sn) || 0) || String(m.date || "").localeCompare(String(n.date || "")) || (m._ix - n._ix);
+      var d = String(m.date || "").localeCompare(String(n.date || "")); if (d) return d;
       var mt = String(m.tm || ""), nt = String(n.tm || "");
       if (mt && nt && mt !== nt) return mt.localeCompare(nt);
       return m._ix - n._ix;
@@ -4377,7 +4378,7 @@ function DayBookReport(p) {
   }
   dayOrder(rec);
   dayOrder(out);
-  var cs = (storeAll.sales || []).filter(function (x) { return !x.isOpening && inR(x.date) && mine(x.createdByName, x.createdBy); }).sort(function (m, n) { return byDate(m, n) || ((Number(m.serial) || 0) - (Number(n.serial) || 0)); });
+  var cs = (storeAll.sales || []).filter(function (x) { return !x.isOpening && inR(x.date) && mine(x.createdByName, x.createdBy); }).sort(function (m, n) { return ((Number(m.serial) || 0) - (Number(n.serial) || 0)) || byDate(m, n); });
   var cp = (storeAll.purchases || []).filter(function (x) { return inR(x.date) && mine(x.byName, x.by); }).sort(function (m, n) { return byDate(m, n) || String(m.createdAt || "").localeCompare(String(n.createdAt || "")); });
 
   var recT = rec.reduce(function (n, x) { return n + x.amt; }, 0);

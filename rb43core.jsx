@@ -368,6 +368,31 @@ function rbAdvGap(s) {
   var paid = (s.payments || []).reduce(function (n, py) { return n + (Number(py && py.amount) || 0); }, 0);
   return Math.round(((Number(s.advance) || 0) - paid) * 100) / 100;
 }
+/* Version 357: bill ki naqad wasooli (advance receipt se lagi raqam nahi) - maal wapsi mein customer ko diye paise minus */
+function rbNetCash(s, returnLog) {
+  var paid = 0, refund = 0;
+  ((s && s.payments) || []).forEach(function (py) { paid += Number(py && py.amount) || 0; });
+  (returnLog || []).forEach(function (r) { if (r && s && r.saleId === s.id) refund += Number(r.refund) || 0; });
+  return Math.round((paid - refund) * 100) / 100;
+}
+/* Version 357: bill edit mein raqam / wasooli kam hui - naqad wasooli (aakhri se pehle) utni kam kar do, taake
+   Day Book aur har ledger mein fauran wahi raqam aaye. entry mitti nahi (0 bhi ho to rehti hai, purani raqam likhi rehti hai) */
+function rbCutPays(pays, amt, who) {
+  var left = Math.round((Number(amt) || 0) * 100) / 100;
+  var list = (pays || []).slice();
+  if (!(left > 0)) return { list: list, done: 0 };
+  var order = [];
+  list.forEach(function (py, i) { if (py && !py.fromAdvance && Number(py.amount) > 0) order.push(i); });
+  order.sort(function (a, b) { return String(list[b].date || "").localeCompare(String(list[a].date || "")) || (b - a); });
+  var done = 0;
+  order.forEach(function (i) {
+    if (left <= 0) return;
+    var py = list[i], a = Number(py.amount) || 0, take = Math.min(a, left);
+    left = Math.round((left - take) * 100) / 100; done += take;
+    list[i] = Object.assign({}, py, { amount: Math.round((a - take) * 100) / 100, cutFrom: py.cutFrom != null ? py.cutFrom : a, cutBy: who || "", cutAt: rbToday() });
+  });
+  return { list: list, done: Math.round(done * 100) / 100 };
+}
 function rbGet(key, def) {
   try {
     var r = localStorage.getItem(rbKey(key));
