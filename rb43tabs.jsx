@@ -4366,11 +4366,11 @@ function DayBookReport(p) {
   function dayOrder(list) {
     list.forEach(function (x, ix) { x._ix = ix; });
     list.sort(function (m, n) {
-      /* Version 358: bill hamesha number ki tarteeb se (497, 498, 499, 500) - chahe wasooli kisi bhi din aayi ho; phir baqi entries */
+      /* har din: upar se neeche bill number ki tarteeb (496, 497 ... 500), phir baqi entries; phir agla din */
+      var d = String(m.date || "").localeCompare(String(n.date || "")); if (d) return d;
       var mb = m.sn ? 1 : 0, nb = n.sn ? 1 : 0;
       if (mb !== nb) return nb - mb;
-      if (mb) return (Number(m.sn) || 0) - (Number(n.sn) || 0) || String(m.date || "").localeCompare(String(n.date || "")) || (m._ix - n._ix);
-      var d = String(m.date || "").localeCompare(String(n.date || "")); if (d) return d;
+      if (mb) return (Number(m.sn) || 0) - (Number(n.sn) || 0) || (m._ix - n._ix);
       var mt = String(m.tm || ""), nt = String(n.tm || "");
       if (mt && nt && mt !== nt) return mt.localeCompare(nt);
       return m._ix - n._ix;
@@ -4378,7 +4378,7 @@ function DayBookReport(p) {
   }
   dayOrder(rec);
   dayOrder(out);
-  var cs = (storeAll.sales || []).filter(function (x) { return !x.isOpening && inR(x.date) && mine(x.createdByName, x.createdBy); }).sort(function (m, n) { return ((Number(m.serial) || 0) - (Number(n.serial) || 0)) || byDate(m, n); });
+  var cs = (storeAll.sales || []).filter(function (x) { return !x.isOpening && inR(x.date) && mine(x.createdByName, x.createdBy); }).sort(function (m, n) { return byDate(m, n) || ((Number(m.serial) || 0) - (Number(n.serial) || 0)); });
   var cp = (storeAll.purchases || []).filter(function (x) { return inR(x.date) && mine(x.byName, x.by); }).sort(function (m, n) { return byDate(m, n) || String(m.createdAt || "").localeCompare(String(n.createdAt || "")); });
 
   var recT = rec.reduce(function (n, x) { return n + x.amt; }, 0);
@@ -4577,7 +4577,9 @@ function ReportsTab(p) {
   labPays.forEach(function (x) { rows.push({ id: "lp" + x.id, date: x.date, kind: t("labourAdvance"), title: labName[x.labourerId] || "-", val: Number(x.amount) || 0, dir: "out" }); });
   stockAdds.forEach(function (x) { rows.push({ id: "st" + x.id, date: x.date, kind: t("stockMade"), title: variantLabel(t, x.category, x.variant) + " +" + x.qty + ((Number(x.cementBags) || 0) > 0 ? " · " + t("cement") + " " + x.cementBags : ""), val: null }); });
   wast.forEach(function (x) { rows.push({ id: "w" + x.id, date: x.date, kind: t("wastageOut"), title: variantLabel(t, x.category, x.variant) + " -" + x.qty, val: null }); });
-  rows.sort(function (m, n) { return String(n.date || "").localeCompare(String(m.date || "")); });
+  rows.forEach(function (x, i) { x._i = i; x._sn = /^[sp]/.test(x.id) ? (Number(String(x.title).split("#").pop()) || 0) : 0; });
+  /* Version 358: din upar se neeche, har din mein bill number ki tarteeb (496 ... 500), phir baqi */
+  rows.sort(function (m, n) { return String(m.date || "").localeCompare(String(n.date || "")) || ((m._sn > 0) !== (n._sn > 0) ? (m._sn > 0 ? -1 : 1) : (m._sn - n._sn)) || (m._i - n._i); });
 
   return (
     <div style={{ padding: "14px 14px 4px" }}>
@@ -5742,7 +5744,14 @@ function rbLsList(st, key) { try { var v = localStorage.getItem(rbKeyFor(st, key
 var RB_DIN_UR = ["اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"];
 function rbDinUr(d) { var m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return ""; var dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])); return RB_DIN_UR[dt.getDay()] || ""; }
 function rbDateDin(d) { var dn = rbDinUr(d); return <span>{rbDate(d)}{dn ? <span style={{ display: "block", fontSize: "1.05em", color: "#1F3F8A", fontWeight: 700, direction: "rtl", textAlign: "left", fontFamily: "'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', Arial, sans-serif", lineHeight: 1.6 }}>{dn}</span> : null}</span>; }
-function rbLedgerSort(rows) { return rows.map(function (r, i) { r._i = i; return r; }).sort(function (m, n) { return String(m.date || "").localeCompare(String(n.date || "")) || (m._i - n._i); }); }
+/* Version 358: aik din ke andar bill number ki tarteeb (496, 497, 498, 499, 500 - upar se neeche), phir baqi entries jis tarteeb se dali */
+function rbLedgerSort(rows) { return rows.map(function (r, i) { r._i = i; return r; }).sort(function (m, n) {
+  var d = String(m.date || "").localeCompare(String(n.date || "")); if (d) return d;
+  var ms = Number(m.serial) || 0, ns = Number(n.serial) || 0;
+  if ((ms > 0) !== (ns > 0)) return ms > 0 ? -1 : 1;
+  if (ms > 0) return (ms - ns) || (m._i - n._i);
+  return m._i - n._i;
+}); }
 
 /* customer: dono store ke bill, wasooli, advance, purana baqi, maal wapsi */
 function rbCustomerLedgerRows(name) {
